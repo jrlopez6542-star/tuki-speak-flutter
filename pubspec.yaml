@@ -1,0 +1,36 @@
+name: tukispeak
+description: "Tuki Speak — reconstrucción nativa Flutter. F0: base compilable, probada y navegable."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  bloc: 9.2.1
+  flutter_bloc: 9.1.1
+  http: 1.6.0
+  json_annotation: 4.12.0
+  # Adenda material_ui (DEPENDENCIES-001 §5, 2026-11-16): material.dart
+  # está deprecado en Flutter 3.50.0; el paquete oficial lo reemplaza.
+  # Pin exacto (sin caret), versión verificada en pub.dev 2026-11-16.
+  material_ui: 1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  bloc_test: 10.0.0
+  build_runner: 2.17.1
+  flutter_lints: 6.0.0
+  json_serializable: 6.15.2
+  mocktail: 1.0.5
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/content/course.json
+    - assets/tuki/
