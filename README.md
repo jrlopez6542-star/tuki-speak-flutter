@@ -2,22 +2,16 @@
 
 Reconstrucción nativa Android de **Tuki Speak** con Flutter/Dart (widgets nativos, cero WebView). La PWA actual sigue independiente y funcionando igual.
 
-**Estado: Fase 0 (F0).** Base compilable, probada y navegable, con el contenido completo cargado desde JSON. Sin Firebase, sin Auth, sin lecciones jugables (eso es F1). Esta rama (`feat/f0`) es la PR de F0, **sin fusionar** — pendiente de revisión y validación física en el HONOR 200 Pro.
+**Estado: Fase 1 (F1).** Lección `novice-greetings` jugable con voz online + caché de audio, persistencia local y victoria con XP/monedas. Base F0 fusionada en `main` (`362b7fb9`). Esta rama (`feat/f1`) es la PR de F1, **sin fusionar**. Sin Firebase, sin Auth, sin nube (F2).
 
-- Versión: `0.1.0+1` · `applicationId`: `com.tuki.tukispeak` · `minSdk`: 28 · `compileSdk`/`targetSdk`: 36
+- Versión: `0.2.0+1` · `applicationId`: `com.tuki.tukispeak` · `minSdk`: 28 · `compileSdk`/`targetSdk`: 36
 - Flutter 3.50.0 / Dart 3.14.0 (fijados exactos; se re-verifican al iniciar cada fase)
 - Gestión de estado: Bloc + Cubit (decisión D-01)
 
-## Qué contiene F0
+## Qué contiene F1
 
-- Estructura limpia por feature (`lib/` con `app/`, `core/` y `features/` en `data/domain/presentation`).
-- Navegación: Inicio, Aprender, Tutor IA (destino «Próximamente», sin chat falso) y Perfil.
-- Contenido completo exportado a JSON (`assets/content/course.json`, `contentVersion: 1`): 17 unidades, 50 lecciones, 12 historias, 8 episodios de Radio, 101 modismos, 76 preguntas quiz. Sin `TC_BANK` (excluido del MVP, D-07).
-- Tema visual Liquid Glass; textos de UI en español es-419 (`lib/l10n/es_419.dart`).
-- `AppFailure` sellado + mapeo de errores; configuración por entorno con `--dart-define` (`ENV`, `API_BASE_URL`, `USE_SHARED_API`).
-- Modelos de dominio puros y testeados: desbloqueo, cola de ejercicios, XP/monedas, SM-2 (variante propia) y `mergeStates` (contrato de progreso D-05, portado exacto de la PWA).
-- `LessonBloc` solo como esqueleto (estados/eventos sellados, sin ejercicios): la lección jugable es F1.
-- CI: workflow de APK debug (`.github/workflows/build-apk.yml`).
+- Todo lo de F0 (base compilable, probada y navegable; contenido completo en JSON; navegación; Liquid Glass; `AppFailure`; config `--dart-define`; modelos de dominio puros).
+- Lección `novice-greetings` jugable: motor de lección completo (`LessonBloc` + `lesson_engine.dart`), 5 widgets de ejercicio (`learn`, `quiz`, `speak`, `order`, `shadow`), voz online (`speech_to_text` 7.5.0, umbral 75, modo escucha) + caché de audio de voz (`VoiceAudioCache`, clave texto+voz+rate, `just_audio` + `path_provider`), TTS del dispositivo (`flutter_tts`, en-US, rate 0.9/0.6), persistencia local (`SharedPreferences`, clave `tuki_flutter.v1`), victoria con XP/monedas exactos de la PWA.
 
 ## Cómo compilar y probar
 
@@ -25,8 +19,8 @@ Reconstrucción nativa Android de **Tuki Speak** con Flutter/Dart (widgets nativ
 flutter pub get
 flutter run --dart-define=ENV=dev        # en dispositivo/emulador
 flutter analyze                          # 0 issues (puerta de CI)
-flutter test                             # 165 tests en verde
-flutter test --coverage                  # cobertura domain/ ≥80 % (medida: 85,2 %)
+flutter test                             # 381 tests en verde
+flutter test --coverage                  # cobertura domain/ ≥80 % (medida: 87,5 %)
 flutter test -d flutter-tester integration_test/app_smoke_test.dart
 ```
 
@@ -48,12 +42,17 @@ Los documentos de F0 viven fuera del repo, en `~/workspace/tuki-flutter-poc/`:
 - `TUKI-FLUTTER-F0-ACCEPTANCE-001.md` — matriz de pruebas (F0-T01…T24 + F0-P01…P04).
 - `TUKI-FLUTTER-F0-DEPENDENCIES-001.md` — matriz de dependencias justificadas.
 - `TUKI-FLUTTER-F0-RISKS-001.md` — riesgos (R-F0-01…18) y decisiones pendientes.
-- `TUKI-FLUTTER-F0-STATUS.md` — estado de implementación por subtarea.
+- `TUKI-FLUTTER-F1-PLAN-001.md` — plan técnico detallado de F1 (aprobado como documento 2026-11-16).
+- `TUKI-FLUTTER-F1-ACCEPTANCE-001.md` — matriz de pruebas (F1-T01…T30 + F1-P01…P07).
+- `TUKI-FLUTTER-F1-DEPENDENCIES-001.md` — matriz de dependencias justificadas.
+- `TUKI-FLUTTER-F1-RISKS-001.md` — riesgos (R-F1-01…23) y decisiones F1-D-01…11.
+- `TUKI-FLUTTER-F1-STATUS.md` — estado de implementación por subtarea.
+- `TUKI-FLUTTER-F0-STATUS.md` — estado de implementación de F0 (cerrada).
 - `tuki-speak-flutter-build-apk.yml` — workflow CI exacto.
 
 ## Decisiones y pendientes
 
-- **C-6 pendiente de confirmación:** puntuación de voz en dispositivo para F1 (`speech_to_text`, umbral 75, modo escucha; Azure para F3). F0 no tiene voz.
+- **C-6 modificada por Jonathan (2026-11-16 ~23:05):** puntuación de voz para F1 con reconocimiento **online** — sin modo offline (`speech_to_text`, umbral 75, modo escucha; Azure para F3) — + caché de audio de voz (clave texto+voz+rate). F0 no tiene voz.
 - F1 local-first; sincronización en nube desde F2 (Firebase, proyecto dev separado, flavors).
 - AAB, firma y Play Store reservados para F6.
 - La cuota de Azure (100 vs 300) está diferida a F3 (D-06): no se toca nada de Azure/Vercel.

@@ -1,4 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- F1-4 (C-6): permisos de reconocimiento de voz en dispositivo
+         (`speech_to_text` 7.5.0 pide RECORD_AUDIO en su `initialize()`;
+         la app debe declararlos). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application
         android:label="tukispeak"
         android:name="${applicationName}"
@@ -40,6 +48,13 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+    <!-- F1-4 (C-6, targetSdk >= 30): visibilidad del servicio de
+         reconocimiento de voz del sistema. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 </manifest>
