@@ -235,6 +235,11 @@ class LessonDriver {
           if (skipVoice) {
             bloc.add(const AnswerSubmitted(answer: 'skip'));
           } else {
+            // FIX-VOZ-001 (mic manual): arrancar la escucha con el
+            // toque antes de entregar la transcripción (antes
+            // arrancaba sola al presentar el ejercicio).
+            bloc.add(const VoiceListenRequested());
+            await settle();
             fake.deliver(ex.data['text'] as String);
           }
         } else if (isEarExercise(ex)) {
@@ -500,7 +505,9 @@ void main() {
           .having((s) => s.heard, 'heard', 'hello'),
     ],
     verify: (_) {
-      expect(fake.listenCalls, 1);
+      // FIX-VOZ-001 (mic manual): presentar ya no arranca la escucha
+      // (este test alimenta el puntaje directo, sin tocar el mic).
+      expect(fake.listenCalls, 0);
       expect(progress.state.hearts, 5);
     },
   );
@@ -685,6 +692,10 @@ void main() {
         bloc.add(const FeedbackDismissed());
         await settle();
       }
+      // FIX-VOZ-001 (mic manual): arrancar la escucha antes de
+      // entregar el error (antes arrancaba sola al presentar).
+      bloc.add(const VoiceListenRequested());
+      await settle();
       fake.fail(const SpeechError(SpeechErrorKind.noSpeech));
       await settle();
       bloc.add(const VoiceListenRequested());
@@ -733,6 +744,73 @@ void main() {
           .having((s) => s.correct, 'correct', true)
           .having((s) => s.voiceBest, 'voiceBest', 100),
     ],
+  );
+
+  blocTest<LessonBloc, LessonState>(
+    'INC-02: permiso denegado → modo escucha, sin sesión de escucha',
+    build: () => buildBloc(),
+    act: (bloc) async {
+      bloc.add(const LessonStarted(lessonId: 'novice-greetings'));
+      await waitForPresented(bloc);
+      bloc.add(const AnswerSubmitted(answer: null));
+      await settle();
+      for (var i = 0; i < 2; i++) {
+        final presented = bloc.state as ExercisePresented;
+        bloc.add(AnswerSubmitted(answer: correctAnswer(presented.exercise)));
+        await settle();
+        bloc.add(const FeedbackDismissed());
+        await settle();
+      }
+      // Vía directa (sin `VoiceListenRequested` previo): el Bloc no
+      // exige escucha activa para mapear el error — `_onSpeechError`
+      // solo pide sesión + ejercicio de voz presentado. Así el test
+      // prueba además que NO se auto-inicia ninguna sesión de
+      // reconocimiento (`listenCalls` sigue en 0): con el permiso
+      // denegado no hay nada que escuchar, solo modo escucha.
+      bloc.add(
+        const SpeechErrorReceived(
+          SpeechError(SpeechErrorKind.permissionDenied),
+        ),
+      );
+      await settle();
+      bloc.add(const AnswerSubmitted(answer: 'continue'));
+      await settle();
+    },
+    expect: () => [
+      isA<LessonLoading>(),
+      isA<ExercisePresented>().having(
+        (s) => s.exercise.kind,
+        'kind',
+        ExerciseKind.learn,
+      ),
+      isA<ExercisePresented>().having(
+        (s) => s.exercise.kind,
+        'kind',
+        ExerciseKind.quiz,
+      ),
+      isA<AnswerChecking>(),
+      isA<Feedback>().having((s) => s.correct, 'correct', true),
+      isA<ExercisePresented>().having(
+        (s) => s.exercise.kind,
+        'kind',
+        ExerciseKind.quiz,
+      ),
+      isA<AnswerChecking>(),
+      isA<Feedback>().having((s) => s.correct, 'correct', true),
+      isA<ExercisePresented>()
+          .having((s) => s.exercise.kind, 'kind', ExerciseKind.speak)
+          .having((s) => s.listenMode, 'listenMode', false),
+      isA<ExercisePresented>()
+          .having((s) => s.exercise.kind, 'kind', ExerciseKind.speak)
+          .having((s) => s.listenMode, 'listenMode', true),
+      isA<ExercisePresented>()
+          .having((s) => s.exercise.kind, 'kind', ExerciseKind.quiz)
+          .having((s) => s.listenMode, 'listenMode', true),
+    ],
+    verify: (_) {
+      expect(progress.state.hearts, 5);
+      expect(fake.listenCalls, 0);
+    },
   );
 
   blocTest<LessonBloc, LessonState>(

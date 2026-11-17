@@ -43,7 +43,9 @@ void main() {
     for (final word in target.split(RegExp(r'\s+'))) {
       expect(find.text(word), findsOneWidget);
     }
-    expect(find.text(Es419.speechListening), findsOneWidget);
+    // FIX-VOZ-001 (mic manual): al presentar, el mic está en reposo.
+    expect(find.text(Es419.speakMicTap), findsOneWidget);
+    expect(find.text(Es419.speechListening), findsNothing);
   });
 
   testWidgets('F1-T22: imitar y puntuar → Continuar llega al último quiz', (

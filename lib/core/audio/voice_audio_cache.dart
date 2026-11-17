@@ -28,7 +28,8 @@ abstract class VoiceAudioCache {
   /// Reproduce [text] en voz alta.
   ///
   /// [language] es el locale BCP-47 (`en-US` para la voz modelo);
-  /// [rate] es la velocidad (0.6 lenta, 0.9 normal en la PWA).
+  /// [rate] es la velocidad (0.54 lenta, 0.9 normal en la PWA;
+  /// lenta = 0.9 × 0.6, como la PWA).
   /// Hit de caché: reproduce el archivo guardado. Miss: sintetiza
   /// con el TTS del dispositivo, guarda el archivo y lo reproduce.
   /// Si la síntesis falla, habla en vivo (sin guardar) para que la
@@ -56,7 +57,13 @@ abstract class AudioFilePlayer {
 }
 
 /// Subdirectorio de la caché dentro del directorio temporal de la app.
-const String voiceCacheSubdir = 'tts-cache';
+///
+/// FIX-VOZ-001: `tts-cache-v2` invalida los WAV sintetizados antes del
+/// fix (voz rápida): compartían la misma clave (la clave usa el rate
+/// en escala PWA, que no cambió), así que sin este cambio el hit de
+/// caché seguiría reproduciendo el audio viejo a 1.8x. El directorio
+/// viejo queda huérfano en el temporal y el sistema puede limpiarlo.
+const String voiceCacheSubdir = 'tts-cache-v2';
 
 /// Nombre de archivo de caché para un texto + voz + rate.
 ///

@@ -202,6 +202,11 @@ class LessonDriver {
           if (skipVoice) {
             bloc.add(const AnswerSubmitted(answer: 'skip'));
           } else {
+            // FIX-VOZ-001 (mic manual): arrancar la escucha con el
+            // toque antes de entregar la transcripción (antes
+            // arrancaba sola al presentar el ejercicio).
+            bloc.add(const VoiceListenRequested());
+            await settle();
             fake.deliver(ex.data['text'] as String);
           }
         } else if (isEarExercise(ex)) {

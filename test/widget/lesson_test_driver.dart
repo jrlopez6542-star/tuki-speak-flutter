@@ -99,6 +99,13 @@ class LessonWidgetDriver {
 
   /// Entrega una transcripción al ejercicio de voz presentado.
   Future<void> speakDeliver(WidgetTester tester, String transcript) async {
+    // FIX-VOZ-001 (mic manual): si el mic está en reposo, tocarlo
+    // primero para arrancar la escucha (antes arrancaba sola al
+    // presentar el ejercicio).
+    if (find.text(Es419.speakMicTap).evaluate().isNotEmpty) {
+      await tester.tap(find.text(Es419.speakMicTap));
+      await tester.pumpAndSettle();
+    }
     fake.deliver(transcript);
     await tester.pumpAndSettle();
   }

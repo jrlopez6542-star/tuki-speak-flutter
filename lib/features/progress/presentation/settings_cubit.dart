@@ -12,7 +12,8 @@ class AppSettings {
     this.freeMode = false,
   });
 
-  /// Velocidad de la voz modelo (0.6 lenta, 0.9 normal).
+  /// Velocidad de la voz modelo (0.9 normal; lenta = 0.9 × 0.6
+  /// = 0.54, como la PWA).
   final double rate;
 
   /// Nivel del aprendiz (`novice` en F0/F1).

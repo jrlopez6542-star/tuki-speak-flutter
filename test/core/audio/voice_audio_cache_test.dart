@@ -129,7 +129,8 @@ void main() {
     test('misma frase, rate distinto → nombre distinto', () {
       expect(
         voiceCacheFileName('good morning'),
-        isNot(voiceCacheFileName('good morning', rate: 0.6)),
+        // FIX-VOZ-001 (cierre): la lenta real de la app es 0.54.
+        isNot(voiceCacheFileName('good morning', rate: 0.54)),
       );
     });
   });
@@ -146,7 +147,8 @@ void main() {
         verify(() => tts.synthesizeToFile('good morning', file.path, true))
             .called(1);
         verify(() => tts.setLanguage('en-US')).called(1);
-        verify(() => tts.setSpeechRate(0.9)).called(1);
+        // FIX-VOZ-001: escala PWA 0.9 → 0.45 al plugin (×2 en Android).
+        verify(() => tts.setSpeechRate(0.45)).called(1);
       },
     );
 
@@ -171,7 +173,8 @@ void main() {
     test('misma frase, voz o rate distintos: archivos distintos', () async {
       await cache.speak('good morning');
       await cache.speak('good morning', language: 'es-ES');
-      await cache.speak('good morning', rate: 0.6);
+      // FIX-VOZ-001 (cierre): la lenta real de la app es 0.54.
+      await cache.speak('good morning', rate: 0.54);
 
       verify(() => tts.synthesizeToFile(any(), any(), any())).called(3);
       expect(player.played.toSet(), hasLength(3));
@@ -198,6 +201,10 @@ void main() {
       await cache.speak('good morning');
 
       verify(() => tts.speak('good morning')).called(1);
+      // FIX-VOZ-001: el habla en vivo del fallback también aplica
+      // idioma y rate convertido (0.45); se llama 2 veces en total
+      // (intento de síntesis + fallback).
+      verify(() => tts.setSpeechRate(0.45)).called(2);
       expect(player.played, isEmpty);
       expect(cachedFile('good morning').existsSync(), isFalse);
     });

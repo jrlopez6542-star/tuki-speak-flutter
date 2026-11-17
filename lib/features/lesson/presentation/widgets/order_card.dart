@@ -142,7 +142,7 @@ class _OrderCardState extends State<OrderCard> {
                 icon: const Text('🐢'),
                 tooltip: Es419.lessonListenSlow,
                 onPressed: () =>
-                    context.read<VoiceAudioCache>().speak(text, rate: 0.6),
+                    context.read<VoiceAudioCache>().speak(text, rate: 0.54),
               ),
               if (meaning.isNotEmpty)
                 Expanded(

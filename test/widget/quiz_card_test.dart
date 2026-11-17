@@ -97,7 +97,7 @@ void main() {
     },
   );
 
-  testWidgets('F1-T19: 🔊 lee el `say` a 0.9 y 🐢 a 0.6', (tester) async {
+  testWidgets('F1-T19: 🔊 lee el `say` a 0.9 y 🐢 a 0.54', (tester) async {
     final driver = await startAtQuiz(tester);
     final data = quizDataOf(driver.currentExercise);
 
@@ -109,7 +109,8 @@ void main() {
     // El habla del modelo pasa por la caché, no por el TTS en vivo.
     expect(driver.cache.speaks, [
       (text: data.say, language: 'en-US', rate: 0.9),
-      (text: data.say, language: 'en-US', rate: 0.6),
+      // FIX-VOZ-001 (cierre): lenta 0.54 (0.9 × 0.6).
+      (text: data.say, language: 'en-US', rate: 0.54),
     ]);
     expect(driver.tts.speaks, isEmpty);
   });

@@ -37,7 +37,7 @@ void main() {
     expect(find.byTooltip(Es419.lessonListenSlow), findsNWidgets(6));
   });
 
-  testWidgets('F1-T18: 🔊 lee a 0.9 y 🐢 a 0.6 (botón lenta audible)', (
+  testWidgets('F1-T18: 🔊 lee a 0.9 y 🐢 a 0.54 (botón lenta audible)', (
     tester,
   ) async {
     final driver = LessonWidgetDriver();
@@ -66,7 +66,8 @@ void main() {
     // El habla del modelo pasa por la caché, no por el TTS en vivo.
     expect(driver.cache.speaks, [
       (text: 'hello', language: 'en-US', rate: 0.9),
-      (text: 'hello', language: 'en-US', rate: 0.6),
+      // FIX-VOZ-001 (cierre): lenta 0.54 (0.9 × 0.6).
+      (text: 'hello', language: 'en-US', rate: 0.54),
     ]);
     expect(driver.tts.speaks, isEmpty);
   });

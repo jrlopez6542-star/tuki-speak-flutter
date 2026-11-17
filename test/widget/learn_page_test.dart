@@ -1,6 +1,7 @@
 // F0-T16, F0-T17, F0-T18 (ACCEPTANCE-001): Aprender lista las 17
-// unidades (ninguna jugable), estado loading con repositorio lento y
-// estado error con repositorio que falla (mocktail).
+// unidades (en F1 u0 es jugable: su meta pierde «· Próximamente»,
+// INC-04), estado loading con repositorio lento y estado error con
+// repositorio que falla (mocktail).
 //
 // El contenido real se precarga en `setUpAll` y se inyecta con
 // [FakeContentRepository]: `rootBundle` no completa dentro de
@@ -27,9 +28,8 @@ void main() {
     realContent = await loadRealContent();
   });
 
-  testWidgets('F0-T16: Aprender lista 17 tarjetas, ninguna jugable', (
-    tester,
-  ) async {
+  testWidgets('F0-T16: Aprender lista 17 tarjetas; solo u0 sin '
+      '«Próximamente»', (tester) async {
     setTallSurface(tester);
     await pumpApp(tester, repository: FakeContentRepository(realContent));
     await tester.pumpAndSettle();
@@ -40,9 +40,14 @@ void main() {
     expect(find.byType(UnitCard), findsNWidgets(17));
     expect(find.text(realContent.units.first.title), findsOneWidget);
     expect(find.text(realContent.units.last.title), findsOneWidget);
-    // Ningún botón de inicio de lección en Aprender (F0: nada jugable).
+    // Ningún botón de inicio de lección en Aprender (la apertura es
+    // por fila de lección, no por tarjeta).
     expect(find.byType(ElevatedButton), findsNothing);
-    expect(find.textContaining(Es419.learnComingSoon), findsNWidgets(17));
+    // INC-04 (F1): u0 contiene `novice-greetings` (jugable), así que
+    // su meta es solo «3 lecciones», sin «· Próximamente». Las otras
+    // 16 unidades conservan el sufijo. El conteo de tarjetas (17)
+    // no cambia.
+    expect(find.textContaining(Es419.learnComingSoon), findsNWidgets(16));
   });
 
   testWidgets('F0-T16: tocar una unidad la selecciona y muestra su guía', (

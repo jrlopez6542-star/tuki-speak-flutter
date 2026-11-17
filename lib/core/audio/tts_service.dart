@@ -10,8 +10,8 @@ abstract class TtsService {
   /// Lee [text] en voz alta.
   ///
   /// [language] es el locale BCP-47 (`en-US` para la voz modelo,
-  /// `es-ES` para español); [rate] es la velocidad (0.6 lenta,
-  /// 0.9 normal en la PWA).
+  /// `es-ES` para español); [rate] es la velocidad (0.54 lenta,
+  /// 0.9 normal en la PWA; lenta = 0.9 × 0.6, como la PWA).
   Future<void> speak(
     String text, {
     String language = 'en-US',

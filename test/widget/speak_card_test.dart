@@ -1,7 +1,7 @@
 // F1-T20 (ACCEPTANCE-001): tarjeta `speak` — micrófono con estados
 // (escuchando / resultado), colores por palabra, «Repetir» /
 // «Continuar» / «Saltar», modo escucha sin permiso y panel «No te
-// escuché». El botón lenta (🐢, rate 0.6) también se verifica aquí.
+// escuché». El botón lenta (🐢, rate 0.54) también se verifica aquí.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Feedback;
@@ -43,16 +43,23 @@ void main() {
     return driver;
   }
 
-  testWidgets('F1-T20: al presentar, escucha sola (micrófono + Saltar)', (
+  testWidgets('F1-T20: al presentar, mic en reposo; tocar arranca la escucha', (
     tester,
   ) async {
     final driver = await startAtSpeak(tester);
 
+    // FIX-VOZ-001 (mic manual): al presentar no se escucha sola.
+    expect(find.text(Es419.speakMicTap), findsOneWidget);
+    expect(find.text(Es419.speechListening), findsNothing);
+    expect(find.text(Es419.speechSkip), findsOneWidget);
+    expect(driver.fake.listenCalls, 0);
+    expect(driver.currentExercise.data['text'], isNotEmpty);
+
+    await tester.tap(find.text(Es419.speakMicTap));
+    await tester.pumpAndSettle();
     expect(find.text(Es419.speechListening), findsOneWidget);
     expect(find.text(Es419.speakMicStop), findsOneWidget);
-    expect(find.text(Es419.speechSkip), findsOneWidget);
     expect(driver.fake.listenCalls, 1);
-    expect(driver.currentExercise.data['text'], isNotEmpty);
   });
 
   testWidgets('F1-T20: intento correcto → 100%, verde, Repetir/Continuar', (
@@ -118,11 +125,19 @@ void main() {
     expect(driver.progress.state.hearts, 5);
   });
 
-  testWidgets('F1-T20: micrófono para y vuelve a escuchar con el toque', (
+  testWidgets('F1-T20: micrófono arranca, para y vuelve con el toque', (
     tester,
   ) async {
     final driver = await startAtSpeak(tester);
     final target = driver.currentExercise.data['text'] as String;
+
+    // FIX-VOZ-001 (mic manual): nace en reposo; primer toque arranca.
+    expect(find.text(Es419.speakMicTap), findsOneWidget);
+    await tester.tap(find.text(Es419.speakMicTap));
+    await tester.pumpAndSettle();
+    expect(find.text(Es419.speechListening), findsOneWidget);
+    expect(find.text(Es419.speakMicStop), findsOneWidget);
+    expect(driver.fake.listenCalls, 1);
 
     // Segundo toque = parada manual: el botón vuelve a «Toca para
     // hablar» sin error ni panel.
@@ -139,7 +154,7 @@ void main() {
     expect(find.text(Es419.speakScorePct(100)), findsOneWidget);
   });
 
-  testWidgets('F1-T20: 🐢 lee el objetivo a 0.6', (tester) async {
+  testWidgets('F1-T20: 🐢 lee el objetivo a 0.54', (tester) async {
     final driver = await startAtSpeak(tester);
     final target = driver.currentExercise.data['text'] as String;
 
@@ -147,7 +162,10 @@ void main() {
     await tester.pump();
 
     // El habla del modelo pasa por la caché, no por el TTS en vivo.
-    expect(driver.cache.speaks, [(text: target, language: 'en-US', rate: 0.6)]);
+    // FIX-VOZ-001 (cierre): lenta 0.54 (0.9 × 0.6).
+    expect(driver.cache.speaks, [
+      (text: target, language: 'en-US', rate: 0.54),
+    ]);
     expect(driver.tts.speaks, isEmpty);
   });
 
@@ -165,7 +183,7 @@ void main() {
       expect(driver.fake.listenCalls, 0);
 
       // En modo escucha el modelo también se oye por la caché (la
-      // única voz disponible): «Escuchar» a 0.9 y «Lenta» a 0.6.
+      // única voz disponible): «Escuchar» a 0.9 y «Lenta» a 0.54.
       final target = driver.currentExercise.data['text'] as String;
       await tester.tap(find.text(Es419.speakListen));
       await tester.pump();
@@ -173,7 +191,8 @@ void main() {
       await tester.pump();
       expect(driver.cache.speaks, [
         (text: target, language: 'en-US', rate: 0.9),
-        (text: target, language: 'en-US', rate: 0.6),
+        // FIX-VOZ-001 (cierre): lenta 0.54 (0.9 × 0.6).
+        (text: target, language: 'en-US', rate: 0.54),
       ]);
       expect(driver.tts.speaks, isEmpty);
 
@@ -196,6 +215,11 @@ void main() {
   testWidgets('F1-T20: «No te escuché» — reintentar y saltar', (tester) async {
     final driver = await startAtSpeak(tester);
     final target = driver.currentExercise.data['text'] as String;
+
+    // FIX-VOZ-001 (mic manual): arrancar la escucha antes de fallar
+    // (antes arrancaba sola al presentar).
+    await tester.tap(find.text(Es419.speakMicTap));
+    await tester.pumpAndSettle();
 
     driver.fake.fail(const SpeechError(SpeechErrorKind.noSpeech));
     await tester.pumpAndSettle();

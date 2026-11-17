@@ -123,7 +123,7 @@ class _QuizCardState extends State<QuizCard> {
                   tooltip: Es419.lessonListenSlow,
                   onPressed: () => context.read<VoiceAudioCache>().speak(
                     data.say,
-                    rate: 0.6,
+                    rate: 0.54,
                   ),
                 ),
               ],

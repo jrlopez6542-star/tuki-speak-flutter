@@ -101,7 +101,8 @@ abstract class SpeechService {
 
   /// Escucha una intervención con los parámetros del plan (PLAN-001
   /// §B.5): `localeId: en-US`, `listenMode: confirmation`,
-  /// `partialResults: false`, `listenFor: 12 s`, `pauseFor: 2 s`.
+  /// `partialResults: false`, `listenFor: 12 s`, `pauseFor: 4 s`
+  /// (FIX-VOZ-001: era 2 s).
   /// El reconocimiento es online (sin `onDevice`): sin red el plugin
   /// falla con error de red y el Bloc lo mapea al panel
   /// «No te escuché».

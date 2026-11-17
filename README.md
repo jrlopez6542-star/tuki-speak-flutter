@@ -11,7 +11,7 @@ Reconstrucción nativa Android de **Tuki Speak** con Flutter/Dart (widgets nativ
 ## Qué contiene F1
 
 - Todo lo de F0 (base compilable, probada y navegable; contenido completo en JSON; navegación; Liquid Glass; `AppFailure`; config `--dart-define`; modelos de dominio puros).
-- Lección `novice-greetings` jugable: motor de lección completo (`LessonBloc` + `lesson_engine.dart`), 5 widgets de ejercicio (`learn`, `quiz`, `speak`, `order`, `shadow`), voz online (`speech_to_text` 7.5.0, umbral 75, modo escucha) + caché de audio de voz (`VoiceAudioCache`, clave texto+voz+rate, `just_audio` + `path_provider`), TTS del dispositivo (`flutter_tts`, en-US, rate 0.9/0.6), persistencia local (`SharedPreferences`, clave `tuki_flutter.v1`), victoria con XP/monedas exactos de la PWA.
+- Lección `novice-greetings` jugable: motor de lección completo (`LessonBloc` + `lesson_engine.dart`), 5 widgets de ejercicio (`learn`, `quiz`, `speak`, `order`, `shadow`), voz online (`speech_to_text` 7.5.0, umbral 75, modo escucha) + caché de audio de voz (`VoiceAudioCache`, clave texto+voz+rate, `just_audio` + `path_provider`), TTS del dispositivo (`flutter_tts`, en-US, rate 0.9/0.54), persistencia local (`SharedPreferences`, clave `tuki_flutter.v1`), victoria con XP/monedas exactos de la PWA.
 
 ## Cómo compilar y probar
 
@@ -19,7 +19,7 @@ Reconstrucción nativa Android de **Tuki Speak** con Flutter/Dart (widgets nativ
 flutter pub get
 flutter run --dart-define=ENV=dev        # en dispositivo/emulador
 flutter analyze                          # 0 issues (puerta de CI)
-flutter test                             # 381 tests en verde
+flutter test                             # 387 tests en verde
 flutter test --coverage                  # cobertura domain/ ≥80 % (medida: 87,5 %)
 flutter test -d flutter-tester integration_test/app_smoke_test.dart
 ```

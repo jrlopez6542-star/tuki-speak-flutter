@@ -37,8 +37,10 @@ class Es419 {
   static const String learnComingSoon = 'Próximamente';
   static String learnLessonCount(int n) =>
       n == 1 ? '1 lección' : '$n lecciones';
-  static String learnUnitMeta(int lessonCount) =>
-      '${learnLessonCount(lessonCount)} · $learnComingSoon';
+  static String learnUnitMeta(int lessonCount, {bool hasPlayable = false}) =>
+      hasPlayable
+      ? learnLessonCount(lessonCount)
+      : '${learnLessonCount(lessonCount)} · $learnComingSoon';
 
   /// Acción de la única lección jugable en F1 (I-F1-08): abre
   /// `novice-greetings`. Las demás lecciones muestran [learnComingSoon].

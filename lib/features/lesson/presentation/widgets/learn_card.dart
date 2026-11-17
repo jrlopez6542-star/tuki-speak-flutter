@@ -1,7 +1,8 @@
 // Tarjeta `learn` (F1-6, PLAN-001 §B.1; RENDER.learn, `src/lessons.js:290`).
 //
 // Presenta el sonido: `expl` + `mouth` + `pairLabels` + ejemplos con
-// 🔊 (rate 0.9) / 🐢 (rate 0.6). Sin animación SVG de boca en F1
+// 🔊 (rate 0.9) / 🐢 (rate 0.54 = 0.9 × 0.6, como la PWA).
+// Sin animación SVG de boca en F1
 // (PLAN-001 §A.2): los fotogramas de `mouths[id]` se muestran como
 // texto (`mouth` + `pairLabels`). El botón «¡Entendido!» avanza sin
 // puntaje: el Bloc lo trata como `learn` (`AnswerSubmitted(null)`).
@@ -130,7 +131,7 @@ class LearnCard extends StatelessWidget {
                     IconButton(
                       icon: const Text('🐢'),
                       tooltip: Es419.lessonListenSlow,
-                      onPressed: () => _speak(context, pair[0], 0.6),
+                      onPressed: () => _speak(context, pair[0], 0.54),
                     ),
                   ],
                 ),

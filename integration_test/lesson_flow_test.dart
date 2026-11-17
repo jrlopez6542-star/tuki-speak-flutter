@@ -144,6 +144,10 @@ void main() {
         await tester.tap(find.text(Es419.lessonUnderstood));
         await tester.pumpAndSettle();
       } else if (isVoiceExercise(exercise)) {
+        // FIX-VOZ-001 (mic manual): tocar el mic antes de hablar
+        // (antes la escucha arrancaba sola al presentar).
+        await tester.tap(find.text(Es419.speakMicTap));
+        await tester.pumpAndSettle();
         round1.fake.deliver(exercise.data['text'] as String);
         await tester.pumpAndSettle();
         expect(find.text(Es419.speakScorePct(100)), findsOneWidget);

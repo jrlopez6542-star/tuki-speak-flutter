@@ -10,7 +10,9 @@
 // Parámetros del plan (fijos en esta clase, no configurables por el
 // Bloc): `localeId: en-US`, `listenMode: confirmation`,
 // `partialResults: false`, `listenFor: 12 s` (parada forzosa de la
-// PWA, `recognize()`, `src/audio.js:43-54`), `pauseFor: 2 s`.
+// PWA, `recognize()`, `src/audio.js:43-54`), `pauseFor: 4 s`
+// (FIX-VOZ-001: era 2 s y el mic se cerraba antes de que el usuario
+// hablara en el HONOR).
 // `listenMode` solo está documentado para iOS; su efecto en Android
 // es NO VERIFICADO (DEPENDENCIES-001 §1).
 //
@@ -51,7 +53,9 @@ class SpeechStt implements SpeechService {
   static const Duration listenFor = Duration(seconds: 12);
 
   /// Pausa sin voz que cierra la escucha (PWA `finalTimeout`: 2 s).
-  static const Duration pauseFor = Duration(seconds: 2);
+  /// FIX-VOZ-001: 4 s (era 2 s) para dar tiempo a hablar tras tocar
+  /// el micrófono; el arranque ya no es automático (mic manual).
+  static const Duration pauseFor = Duration(seconds: 4);
 
   final stt.SpeechToText _stt;
 

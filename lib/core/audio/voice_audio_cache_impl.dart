@@ -119,6 +119,10 @@ class VoiceAudioCacheImpl implements VoiceAudioCache {
       await _player.playFile(file.path);
     } else {
       // Sin audio guardado: hablar en vivo, como TtsFlutter.
+      // FIX-VOZ-001: aplicar idioma y rate también aquí (antes se
+      // hablaba sin rate, a la velocidad por defecto del plugin).
+      await _tts.setLanguage(language);
+      await _tts.setSpeechRate(rate / 2);
       await _tts.speak(text);
     }
   }
@@ -139,7 +143,10 @@ class VoiceAudioCacheImpl implements VoiceAudioCache {
     required double rate,
   }) async {
     await _tts.setLanguage(language);
-    await _tts.setSpeechRate(rate);
+    // FIX-VOZ-001: conversión de escala PWA → flutter_tts (el plugin
+    // en Android multiplica el rate ×2; ver `TtsFlutter`): sin el /2
+    // el WAV quedaba sintetizado a 1.8x (0.9) / 1.08x (0.54).
+    await _tts.setSpeechRate(rate / 2);
     final done = Completer<bool>();
     _tts.setCompletionHandler(() {
       if (!done.isCompleted) done.complete(true);

@@ -3,11 +3,12 @@
 //
 // Estados del micrófono (lo que el protocolo del Bloc permite
 // expresar):
-// - Presentado (micrófono): el Bloc arranca la escucha solo al
-//   presentar el ejercicio, así que la tarjeta nace en «Escuchando…».
-//   Tocar el micrófono es la parada manual (segundo toque, PWA
-//   `micManualStop`): la tarjeta pasa a reposo y otro toque vuelve a
-//   escuchar (`VoiceListenRequested` en ambos casos).
+// - Presentado (micrófono): la tarjeta nace en reposo (FIX-VOZ-001:
+//   mic manual — antes el Bloc arrancaba la escucha al presentar el
+//   ejercicio y `pauseFor` la cerraba antes de que el usuario
+//   hablara). Tocar el micrófono arranca la escucha; un segundo toque
+//   es la parada manual (PWA `micManualStop`) y otro toque vuelve a
+//   escuchar (`VoiceListenRequested` en los tres casos).
 // - Resultado (`Feedback` con `voiceBest`): puntaje, colores por
 //   palabra (recalculados en la tarjeta con `scoreSpeech` sobre la
 //   transcripción oída — el `Feedback` solo lleva el mejor puntaje y
@@ -74,8 +75,9 @@ class SpeakCard extends StatefulWidget {
 }
 
 class _SpeakCardState extends State<SpeakCard> {
-  /// El Bloc arranca la escucha al presentar el ejercicio.
-  bool _listening = true;
+  /// FIX-VOZ-001 (mic manual): la tarjeta nace en reposo; la escucha
+  /// arranca solo al tocar el micrófono (antes nacía escuchando).
+  bool _listening = false;
 
   /// Intentos con resultado en este ejercicio (ver cabecera).
   int _tries = 0;
@@ -84,8 +86,9 @@ class _SpeakCardState extends State<SpeakCard> {
   void didUpdateWidget(SpeakCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(widget.exercise, oldWidget.exercise)) {
-      // Ejercicio nuevo: la escucha arranca sola, intentos a cero.
-      _listening = true;
+      // Ejercicio nuevo: mic en reposo (FIX-VOZ-001, mic manual),
+      // intentos a cero.
+      _listening = false;
       _tries = 0;
       return;
     }
@@ -160,13 +163,13 @@ class _SpeakCardState extends State<SpeakCard> {
               feedback: feedback,
               tries: _tries,
               onRepeat: _repeat,
-              onSpeakSlow: (word) => _speak(word, 0.6),
+              onSpeakSlow: (word) => _speak(word, 0.54),
             )
           else if (widget.listenMode)
             _ListenModePanel(
               target: _target,
               onListen: () => _speak(_target, 0.9),
-              onSlow: () => _speak(_target, 0.6),
+              onSlow: () => _speak(_target, 0.54),
             )
           else
             _ListeningBody(
@@ -176,8 +179,8 @@ class _SpeakCardState extends State<SpeakCard> {
               listening: _listening,
               onMicTap: _listen,
               onListen: () => _speak(_target, 0.9),
-              onSlow: () => _speak(_target, 0.6),
-              onWordTap: (word) => _speak(word, 0.6),
+              onSlow: () => _speak(_target, 0.54),
+              onWordTap: (word) => _speak(word, 0.54),
             ),
         ],
       ),

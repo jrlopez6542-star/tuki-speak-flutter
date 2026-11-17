@@ -154,7 +154,8 @@ void main() {
       expect(capturedOptions!.listenMode, stt.ListenMode.confirmation);
       expect(capturedOptions!.partialResults, isFalse);
       expect(capturedOptions!.listenFor, const Duration(seconds: 12));
-      expect(capturedOptions!.pauseFor, const Duration(seconds: 2));
+      // FIX-VOZ-001: pauseFor 4 s (era 2 s).
+      expect(capturedOptions!.pauseFor, const Duration(seconds: 4));
     });
 
     test('sin inicializar: error unavailable, no llama al plugin', () async {

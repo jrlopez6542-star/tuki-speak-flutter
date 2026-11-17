@@ -441,8 +441,9 @@ class LessonBloc extends Bloc<LessonEvent, LessonState> {
   }
 
   /// Presenta el ejercicio actual, o termina la lección si la cola se
-  /// vació. En voz, inicializa el reconocimiento solo la primera vez y
-  /// arranca la escucha (salvo modo escucha).
+  /// vació. En voz, inicializa el reconocimiento solo la primera vez
+  /// (salvo modo escucha); la escucha NO arranca sola (FIX-VOZ-001:
+  /// mic manual, como la PWA «Toca para hablar»).
   Future<void> _presentNext(Emitter<LessonState> emit) async {
     final session = _session;
     if (session == null) return;
@@ -494,8 +495,11 @@ class LessonBloc extends Bloc<LessonEvent, LessonState> {
         emit(_presented(session));
         return;
       }
+      // FIX-VOZ-001 (mic manual): NO arrancar la escucha al presentar
+      // (antes arrancaba sola y `pauseFor` la cerraba antes de que el
+      // usuario hablara). La escucha arranca solo con
+      // `VoiceListenRequested` (toque al micrófono).
       emit(_presented(session));
-      await _startListening(exercise);
       return;
     }
     emit(_presented(session));
@@ -668,9 +672,17 @@ class LessonBloc extends Bloc<LessonEvent, LessonState> {
     if (!isVoiceExercise(exercise)) return;
     if (_listenMode) return;
     if (state is! ExercisePresented && state is! Feedback) return;
-    _feedbackVoice = false;
-    _feedbackNoSpeech = false;
-    emit(_presented(session));
+    // FIX-VOZ-001: al volver de un Feedback (Repetir / Intentar de
+    // nuevo) hay que re-presentar el ejercicio; al tocar el mic sobre
+    // un ejercicio ya presentado NO se re-emite el mismo estado
+    // (`ExercisePresented` no implementa `==`, así que cada emisión
+    // duplicaba la presentación en la secuencia F1-T17). La tarjeta
+    // ya actualiza su estado local de escucha con el toque.
+    if (state is Feedback) {
+      _feedbackVoice = false;
+      _feedbackNoSpeech = false;
+      emit(_presented(session));
+    }
     await _startListening(exercise);
   }
 
