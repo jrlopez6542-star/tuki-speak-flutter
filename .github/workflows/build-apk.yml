@@ -1,7 +1,9 @@
 # .github/workflows/build-apk.yml
-# Tuki Speak Flutter — F0: compila un APK debug y lo publica como artefacto.
+# Tuki Speak Flutter — F1: compila un APK debug y lo publica como artefacto.
 # Sin secretos, sin firma release, sin Firebase, sin AAB.
 # Flutter 3.50.0 fijado exacto (medido en la PoC, 2026-11-16).
+# Cambios vs F0: paso nuevo "Test de integración del flujo de lección"
+# (lesson_flow_test.dart, F1-T26) tras el smoke test.
 # Los 13 archivos binarios del proyecto NO están en el repo (la subida
 # de archivos no acepta binarios): se restauran aquí desde sus fuentes
 # oficiales (ver paso "Restaurar binarios"):
@@ -11,7 +13,7 @@
 #     byte-idénticos a la PWA (verificación en el mismo paso).
 # El workflow lo crea Jonathan a mano o con su sesión en el navegador:
 # la App de GitHub no puede escribir .github/workflows/ (403 verificado).
-name: Build APK debug (F0)
+name: Build APK debug (F1)
 
 on:
   workflow_dispatch:   # ejecución manual desde la pestaña Actions
@@ -113,6 +115,9 @@ jobs:
 
       - name: Smoke test de integración
         run: flutter test -d flutter-tester integration_test/app_smoke_test.dart
+
+      - name: Test de integración del flujo de lección
+        run: flutter test -d flutter-tester integration_test/lesson_flow_test.dart
 
       - name: Compilar APK debug
         run: flutter build apk --debug --dart-define=ENV=dev
