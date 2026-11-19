@@ -9,17 +9,35 @@
 // precargado en `setUpAll` (contexto plano, donde sí carga). La ruta
 // real de carga desde assets la cubre el smoke test de integración
 // (binding en vivo, async real).
+//
+// F1-6: `pumpApp` también registra [TtsService] y [SpeechService]
+// (los mismos `RepositoryProvider` que `main.dart`) y construye el
+// [LessonBloc] con el repositorio inyectado (sin esto, el Bloc usaría
+// el `ContentRepository` real y se colgaría en `rootBundle` al
+// arrancar una lección). I-F1-04c: también registra [VoiceAudioCache]
+// (misma razón: los widgets leen el modelo por la caché). Con
+// [lessonId] la home es la [LessonPage] de esa lección en vez de la
+// [App] (los tests de lección no pasan por la navegación de Aprender;
+// el cableado Aprender → lección es I-F1-08).
+
+import 'dart:math';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tukispeak/app/app.dart';
+import 'package:tukispeak/core/audio/score_speech.dart';
+import 'package:tukispeak/core/audio/speech_service.dart';
+import 'package:tukispeak/core/audio/tts_service.dart';
+import 'package:tukispeak/core/audio/voice_audio_cache.dart';
 import 'package:tukispeak/features/content/presentation/content_bloc.dart';
 import 'package:tukispeak/features/learn/data/content_repository.dart';
 import 'package:tukispeak/features/learn/presentation/learn_cubit.dart';
 import 'package:tukispeak/features/lesson/presentation/lesson_bloc.dart';
+import 'package:tukispeak/features/lesson/presentation/lesson_page.dart';
 import 'package:tukispeak/features/progress/presentation/progress_cubit.dart';
 import 'package:tukispeak/features/progress/presentation/settings_cubit.dart';
+import 'package:tukispeak/l10n/es_419.dart';
 
 /// Repositorio falso que devuelve contenido ya cargado (sin assets).
 class FakeContentRepository implements ContentRepository {
@@ -35,35 +53,217 @@ class FakeContentRepository implements ContentRepository {
 /// (`setUpAll`, tests unitarios): NO dentro de `testWidgets`.
 Future<CourseContent> loadRealContent() => ContentRepository().load();
 
-/// Monta [App] con los providers de producción.
+/// TTS falso: registra las lecturas pedidas (texto, idioma, rate) y
+/// las paradas, sin plataforma real.
+class FakeTtsService implements TtsService {
+  /// Lecturas pedidas, en orden: `(texto, idioma, rate)`.
+  final List<({String text, String language, double rate})> speaks = [];
+
+  /// Veces que se llamó a `stop()`.
+  int stopCalls = 0;
+
+  @override
+  Future<void> speak(
+    String text, {
+    String language = 'en-US',
+    double rate = 0.9,
+  }) async {
+    speaks.add((text: text, language: language, rate: rate));
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCalls++;
+  }
+}
+
+/// Caché de audio falsa (I-F1-04c): registra las lecturas pedidas
+/// (texto, idioma, rate) y las paradas, sin plataforma real. Misma
+/// forma que [FakeTtsService] para que las aserciones de habla del
+/// modelo se trasladen tal cual (`cache.speaks` en vez de
+/// `tts.speaks`); un hit de caché NO llama a [TtsService.speak], así
+/// que `FakeTtsService.speaks` debe quedar vacío en los widget tests
+/// de lección.
+class FakeVoiceAudioCache implements VoiceAudioCache {
+  /// Lecturas pedidas, en orden: `(texto, idioma, rate)`.
+  final List<({String text, String language, double rate})> speaks = [];
+
+  /// Veces que se llamó a `stop()`.
+  int stopCalls = 0;
+
+  @override
+  Future<void> speak(
+    String text, {
+    String language = 'en-US',
+    double rate = 0.9,
+  }) async {
+    speaks.add((text: text, language: language, rate: rate));
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCalls++;
+  }
+}
+
+/// Reconocimiento falso: captura los callbacks de `listen()`; el test
+/// decide cuándo llega un resultado o un error. Mismo contrato que el
+/// `FakeSpeechService` de `lesson_bloc_test.dart` (definido allí de
+/// forma local; este es el compartido para los widget tests).
+class FakeSpeechService implements SpeechService {
+  FakeSpeechService({this.initializeResult = true});
+
+  bool initializeResult;
+  bool initializeCalled = false;
+  int listenCalls = 0;
+  int cancelCalls = 0;
+  void Function(SpeechListenResult result)? _onResult;
+  void Function(SpeechError error)? _onError;
+
+  @override
+  bool isAvailable = true;
+
+  @override
+  bool isListening = false;
+
+  @override
+  Future<bool> initialize() async {
+    initializeCalled = true;
+    return initializeResult;
+  }
+
+  @override
+  Future<void> listen({
+    required void Function(SpeechListenResult result) onResult,
+    void Function(SpeechError error)? onError,
+  }) async {
+    listenCalls++;
+    _onResult = onResult;
+    _onError = onError;
+  }
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {
+    cancelCalls++;
+  }
+
+  @override
+  Future<List<SpeechLocale>> locales() async => const [];
+
+  /// Entrega una transcripción final al Bloc (como si el usuario
+  /// hubiera hablado).
+  void deliver(String transcript) {
+    _onResult?.call(
+      SpeechListenResult(
+        alternatives: [SpeechAlternative(transcript: transcript)],
+        isFinal: true,
+      ),
+    );
+  }
+
+  /// Entrega un error del reconocedor al Bloc.
+  void fail(SpeechError error) => _onError?.call(error);
+}
+
+/// Monta [App] con los providers de producción (o la [LessonPage] de
+/// [lessonId] si se pasa).
 ///
 /// Si [loadContent] es false, no se añade [ContentRequested] al
 /// arrancar (el test controla cuándo se pide la carga).
+/// [ttsService]/[speechService]/[voiceAudioCache] se registran como
+/// `RepositoryProvider` (como en `main.dart`) y se inyectan en el
+/// [LessonBloc]; sin ellos se usan fakes silenciosos. [lessonBloc]
+/// permite inyectar un Bloc ya construido; sin él se crea uno con el
+/// repositorio, los servicios de voz, el [progressCubit] y
+/// [lessonRandom] dados (semilla fija para un barajado reproducible).
+/// [progressCubit] se comparte entre el provider y el Bloc; sin él se
+/// crea uno en memoria.
 Future<void> pumpApp(
   WidgetTester tester, {
   ContentRepository? repository,
   bool loadContent = true,
+  TtsService? ttsService,
+  SpeechService? speechService,
+  VoiceAudioCache? voiceAudioCache,
+  LessonBloc? lessonBloc,
+  ProgressCubit? progressCubit,
+  Random? lessonRandom,
+  String? lessonId,
 }) async {
+  final tts = ttsService ?? FakeTtsService();
+  final speech = speechService ?? FakeSpeechService();
+  final cache = voiceAudioCache ?? FakeVoiceAudioCache();
+  final progress = progressCubit ?? ProgressCubit();
   await tester.pumpWidget(
-    MultiBlocProvider(
+    MultiRepositoryProvider(
       providers: [
-        BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
-        BlocProvider<ProgressCubit>(create: (_) => ProgressCubit()),
-        BlocProvider<ContentBloc>(
-          create: (_) {
-            final bloc = ContentBloc(
-              repository: repository ?? ContentRepository(),
-            );
-            if (loadContent) bloc.add(const ContentRequested());
-            return bloc;
-          },
-        ),
-        BlocProvider<LearnCubit>(create: (_) => LearnCubit()),
-        BlocProvider<LessonBloc>(create: (_) => LessonBloc()),
+        RepositoryProvider<TtsService>.value(value: tts),
+        RepositoryProvider<SpeechService>.value(value: speech),
+        RepositoryProvider<VoiceAudioCache>.value(value: cache),
       ],
-      child: const App(),
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
+          BlocProvider<ProgressCubit>.value(value: progress),
+          BlocProvider<ContentBloc>(
+            create: (_) {
+              final bloc = ContentBloc(
+                repository: repository ?? ContentRepository(),
+              );
+              if (loadContent) bloc.add(const ContentRequested());
+              return bloc;
+            },
+          ),
+          BlocProvider<LearnCubit>(create: (_) => LearnCubit()),
+          BlocProvider<LessonBloc>.value(
+            value:
+                lessonBloc ??
+                LessonBloc(
+                  contentRepository: repository ?? ContentRepository(),
+                  speechService: speech,
+                  ttsService: tts,
+                  voiceAudioCache: cache,
+                  progressCubit: progress,
+                  random: lessonRandom,
+                ),
+          ),
+        ],
+        child: lessonId == null
+            ? const App()
+            : MaterialApp(home: _LessonTestHost(lessonId: lessonId)),
+      ),
     ),
   );
+}
+
+/// Host de test para [LessonPage]: la empuja sobre una página vacía
+/// para que los `pop` de la lección (salir, victoria, sin vidas)
+/// tengan a dónde volver — una página como `home` no se puede cerrar.
+class _LessonTestHost extends StatefulWidget {
+  const _LessonTestHost({required this.lessonId});
+
+  final String lessonId;
+
+  @override
+  State<_LessonTestHost> createState() => _LessonTestHostState();
+}
+
+class _LessonTestHostState extends State<_LessonTestHost> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Navigator.of(context).push(LessonPage.route(widget.lessonId));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(body: Center(child: Text(Es419.appTitle)));
+  }
 }
 
 /// Viewport alto para que `ListView.builder` construya las 17 tarjetas
