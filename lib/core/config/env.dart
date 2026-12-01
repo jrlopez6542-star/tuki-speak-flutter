@@ -21,6 +21,26 @@ class Env {
     defaultValue: true,
   );
 
+  /// Flavor de build: `dev` (defecto) o `prod` (F2-2, PLAN-001 §B.7).
+  ///
+  /// Se pasa con `--dart-define=FLAVOR=dev|prod` en build/CI, junto a
+  /// `--flavor`. El flavor elige el proyecto Firebase; `ENV` sigue
+  /// eligiendo el entorno lógico.
+  static const String flavor = String.fromEnvironment(
+    'FLAVOR',
+    defaultValue: 'dev',
+  );
+
+  /// Proyecto Firebase que debe usar el flavor activo.
+  ///
+  /// dev → `tuki-speak-dev`; prod → `tuki-speak` (prod no existe hasta
+  /// F6: su `google-services.json` falta y el build falla explícito).
+  static String get expectedProjectId =>
+      flavor == 'prod' ? 'tuki-speak' : 'tuki-speak-dev';
+
+  static bool get isDevFlavor => flavor == 'dev';
+  static bool get isProdFlavor => flavor == 'prod';
+
   static bool get isDev => env == 'dev';
   static bool get isProd => env == 'prod';
 }

@@ -111,7 +111,6 @@ void main() {
         'geminiKey': 'SECRETO-1',
         'openaiKey': 'SECRETO-2',
         'azureKey': 'SECRETO-3',
-        'azureRegion': 'SECRETO-4',
       },
     });
     for (final key in secretSettingKeys) {
@@ -124,6 +123,24 @@ void main() {
       expect(settings.containsKey(key), isFalse, reason: key);
     }
   });
+
+  test(
+    'F2-T30 (H01-09 resuelto): azureRegion SE PRESERVA en fromJson/toJson',
+    () {
+      // `azureRegion` NO es clave secreta (`SECRET_KEYS`, main.js:2283,
+      // son solo geminiKey/openaiKey/azureKey): solo se excluye del
+      // documento `data/settings` en la nube (ver `settingsForCloud`).
+      // En local se conserva al parsear y al serializar.
+      final p = UserProgress.fromJson(<String, dynamic>{
+        'settings': <String, dynamic>{'theme': 'dark', 'azureRegion': 'eastus'},
+      });
+      expect(p.settings['azureRegion'], 'eastus');
+      final json = p.toJson();
+      final settings = json['settings'] as Map<String, dynamic>;
+      expect(settings['azureRegion'], 'eastus');
+      expect(secretSettingKeys, <String>['geminiKey', 'openaiKey', 'azureKey']);
+    },
+  );
 
   test('settings parciales se funden sobre los valores por defecto', () {
     final p = UserProgress.fromJson(<String, dynamic>{

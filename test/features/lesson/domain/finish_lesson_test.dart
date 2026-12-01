@@ -652,4 +652,72 @@ void main() {
       });
     });
   });
+
+  group('F2-T16: racha con protectores vía lección (unificación con '
+      'applyAddXp, Q1 de I-F2-06)', () {
+    test('hueco de 2 días con 1 protector → racha se mantiene y '
+        'se consume el protector', () {
+      const progress = UserProgress(
+        streak: 5,
+        bestStreak: 5,
+        freezes: 1,
+        lastDay: '2026-11-14',
+      );
+      final outcome = finishLesson(progress, _completion());
+      expect(outcome.streakUp, isTrue);
+      expect(outcome.progress.streak, 6);
+      expect(outcome.progress.freezes, 0);
+      expect(outcome.progress.lastDay, _today);
+    });
+
+    test('hueco de 3 días con 1 protector → no alcanza, racha a 1 '
+        'y el protector queda', () {
+      const progress = UserProgress(
+        streak: 5,
+        bestStreak: 5,
+        freezes: 1,
+        lastDay: '2026-11-13',
+      );
+      final outcome = finishLesson(progress, _completion());
+      expect(outcome.progress.streak, 1);
+      expect(outcome.progress.freezes, 1);
+    });
+
+    test('hueco de 2 días sin protectores → racha a 1 '
+        '(comportamiento previo)', () {
+      const progress = UserProgress(
+        streak: 5,
+        bestStreak: 5,
+        freezes: 0,
+        lastDay: '2026-11-14',
+      );
+      final outcome = finishLesson(progress, _completion());
+      expect(outcome.progress.streak, 1);
+      expect(outcome.progress.freezes, 0);
+    });
+
+    test('racha llega a 7 → +1 protector', () {
+      const progress = UserProgress(
+        streak: 6,
+        bestStreak: 6,
+        freezes: 0,
+        lastDay: _yesterday,
+      );
+      final outcome = finishLesson(progress, _completion());
+      expect(outcome.progress.streak, 7);
+      expect(outcome.progress.freezes, 1);
+    });
+
+    test('racha llega a 14 con 2 protectores → no pasa de 2', () {
+      const progress = UserProgress(
+        streak: 13,
+        bestStreak: 13,
+        freezes: 2,
+        lastDay: _yesterday,
+      );
+      final outcome = finishLesson(progress, _completion());
+      expect(outcome.progress.streak, 14);
+      expect(outcome.progress.freezes, 2);
+    });
+  });
 }

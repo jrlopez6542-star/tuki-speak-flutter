@@ -20,8 +20,10 @@
 // [App] (los tests de lección no pasan por la navegación de Aprender;
 // el cableado Aprender → lección es I-F1-08).
 
+import 'dart:async';
 import 'dart:math';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +32,9 @@ import 'package:tukispeak/core/audio/score_speech.dart';
 import 'package:tukispeak/core/audio/speech_service.dart';
 import 'package:tukispeak/core/audio/tts_service.dart';
 import 'package:tukispeak/core/audio/voice_audio_cache.dart';
+import 'package:tukispeak/core/auth/auth_repository.dart';
+import 'package:tukispeak/features/account/presentation/auth_cubit.dart';
+import 'package:tukispeak/features/account/presentation/sync_cubit.dart';
 import 'package:tukispeak/features/content/presentation/content_bloc.dart';
 import 'package:tukispeak/features/learn/data/content_repository.dart';
 import 'package:tukispeak/features/learn/presentation/learn_cubit.dart';
@@ -38,6 +43,8 @@ import 'package:tukispeak/features/lesson/presentation/lesson_page.dart';
 import 'package:tukispeak/features/progress/presentation/progress_cubit.dart';
 import 'package:tukispeak/features/progress/presentation/settings_cubit.dart';
 import 'package:tukispeak/l10n/es_419.dart';
+
+import 'core/sync/fakes.dart';
 
 /// Repositorio falso que devuelve contenido ya cargado (sin assets).
 class FakeContentRepository implements ContentRepository {
@@ -168,6 +175,166 @@ class FakeSpeechService implements SpeechService {
   void fail(SpeechError error) => _onError?.call(error);
 }
 
+/// Repositorio de Auth falso para widget tests y tests de [AuthCubit]
+/// (F2-3, F2-T27…F2-T29): sin Firebase real, sin Firestore, sin red.
+///
+/// Replica las validaciones del lado del cliente de [AuthFirebase]
+/// (correo/contraseña obligatorios, mínimo 6 caracteres al crear) para
+/// que los widget tests vean los mismos errores es-419 que en
+/// producción. Los métodos NO emiten por el stream (el [AuthCubit]
+/// emite desde el valor devuelto); para pilotar el stream se usan
+/// [signInAs]/[signOutAs]. [errorToThrow] es de un solo uso: el próximo
+/// método que falle lo lanza y lo limpia.
+/// [calls] registra cada llamada (sin contar la suscripción al stream,
+/// que no es una llamada a Firebase): F2-T41 afirma que sin sesión la
+/// app no llama a nada de Auth salvo suscribirse.
+class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository({AppUser? initialUser}) : _currentUser = initialUser;
+
+  final StreamController<AppUser?> _controller =
+      StreamController<AppUser?>.broadcast();
+
+  AppUser? _currentUser;
+
+  /// Llamadas recibidas, en orden.
+  final List<String> calls = <String>[];
+
+  /// Error de un solo uso para el próximo método que falle.
+  Object? errorToThrow;
+
+  /// Emite [user] por el stream (sesión iniciada externamente).
+  void signInAs(AppUser user) {
+    _currentUser = user;
+    _controller.add(user);
+  }
+
+  /// Emite `null` por el stream (sesión cerrada externamente).
+  void signOutAs() {
+    _currentUser = null;
+    _controller.add(null);
+  }
+
+  Object? _takeError() {
+    final error = errorToThrow;
+    errorToThrow = null;
+    return error;
+  }
+
+  @override
+  Stream<AppUser?> authStateChanges() {
+    calls.add('authStateChanges');
+    return _controller.stream;
+  }
+
+  @override
+  AppUser? get currentUser => _currentUser;
+
+  @override
+  Future<AppUser> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    calls.add('signUpWithEmail');
+    final error = _takeError();
+    if (error != null) throw error;
+    if (email.trim().isEmpty) {
+      throw const AuthException('auth/missing-email');
+    }
+    if (password.isEmpty) {
+      throw const AuthException('auth/missing-password');
+    }
+    if (password.length < 6) {
+      throw const AuthException('auth/weak-password');
+    }
+    final user = AppUser(
+      uid: 'fake-${email.trim()}',
+      email: email.trim(),
+      displayName: null,
+      emailVerified: false,
+      providerId: 'password',
+    );
+    _currentUser = user;
+    return user;
+  }
+
+  @override
+  Future<AppUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    calls.add('signInWithEmail');
+    final error = _takeError();
+    if (error != null) throw error;
+    if (email.trim().isEmpty) {
+      throw const AuthException('auth/missing-email');
+    }
+    if (password.isEmpty) {
+      throw const AuthException('auth/missing-password');
+    }
+    final user = AppUser(
+      uid: 'fake-${email.trim()}',
+      email: email.trim(),
+      displayName: null,
+      emailVerified: false,
+      providerId: 'password',
+    );
+    _currentUser = user;
+    return user;
+  }
+
+  @override
+  Future<AppUser> signInWithGoogle() async {
+    calls.add('signInWithGoogle');
+    final error = _takeError();
+    if (error != null) throw error;
+    const user = AppUser(
+      uid: 'fake-google-1',
+      email: 'google@example.com',
+      displayName: 'Google User',
+      emailVerified: true,
+      providerId: 'google.com',
+    );
+    _currentUser = user;
+    return user;
+  }
+
+  @override
+  Future<void> sendPasswordReset({required String email}) async {
+    calls.add('sendPasswordReset');
+    final error = _takeError();
+    if (error != null) throw error;
+    if (email.trim().isEmpty) {
+      throw const AuthException('auth/missing-email');
+    }
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    calls.add('sendEmailVerification');
+    final error = _takeError();
+    if (error != null) throw error;
+    if (_currentUser == null) {
+      throw const AuthException('auth/user-token-expired');
+    }
+  }
+
+  @override
+  Future<AppUser?> reloadUser() async {
+    calls.add('reloadUser');
+    final error = _takeError();
+    if (error != null) throw error;
+    return _currentUser;
+  }
+
+  @override
+  Future<void> signOut() async {
+    calls.add('signOut');
+    final error = _takeError();
+    if (error != null) throw error;
+    _currentUser = null;
+  }
+}
+
 /// Monta [App] con los providers de producción (o la [LessonPage] de
 /// [lessonId] si se pasa).
 ///
@@ -180,7 +347,11 @@ class FakeSpeechService implements SpeechService {
 /// repositorio, los servicios de voz, el [progressCubit] y
 /// [lessonRandom] dados (semilla fija para un barajado reproducible).
 /// [progressCubit] se comparte entre el provider y el Bloc; sin él se
-/// crea uno en memoria.
+/// crea uno en memoria. [authCubit] es el Cubit de sesión (F2-3); sin
+/// él se crea uno con [FakeAuthRepository] sin sesión (la app real lo
+/// crea en `main.dart` con [AuthFirebase]). [syncCubit] es el Cubit de
+/// sincronización (I-F2-04); sin él se crea uno con
+/// [FakeSyncRepository] (la app real lo crea con [SyncFirestore]).
 Future<void> pumpApp(
   WidgetTester tester, {
   ContentRepository? repository,
@@ -190,6 +361,8 @@ Future<void> pumpApp(
   VoiceAudioCache? voiceAudioCache,
   LessonBloc? lessonBloc,
   ProgressCubit? progressCubit,
+  AuthCubit? authCubit,
+  SyncCubit? syncCubit,
   Random? lessonRandom,
   String? lessonId,
 }) async {
@@ -197,6 +370,15 @@ Future<void> pumpApp(
   final speech = speechService ?? FakeSpeechService();
   final cache = voiceAudioCache ?? FakeVoiceAudioCache();
   final progress = progressCubit ?? ProgressCubit();
+  final auth = authCubit ?? AuthCubit(repository: FakeAuthRepository());
+  final sync =
+      syncCubit ??
+      SyncCubit(
+        repository: FakeSyncRepository(),
+        authCubit: auth,
+        progressCubit: progress,
+        connectivityChanges: const Stream<List<ConnectivityResult>>.empty(),
+      );
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
@@ -207,7 +389,9 @@ Future<void> pumpApp(
       child: MultiBlocProvider(
         providers: [
           BlocProvider<SettingsCubit>(create: (_) => SettingsCubit()),
+          BlocProvider<AuthCubit>.value(value: auth),
           BlocProvider<ProgressCubit>.value(value: progress),
+          BlocProvider<SyncCubit>.value(value: sync),
           BlocProvider<ContentBloc>(
             create: (_) {
               final bloc = ContentBloc(
