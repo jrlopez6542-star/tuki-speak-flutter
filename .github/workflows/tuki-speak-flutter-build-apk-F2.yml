@@ -1,0 +1,212 @@
+# .github/workflows/build-apk.yml
+# Tuki Speak Flutter — F2: compila un APK debug del flavor dev y lo
+# publica como artefacto.
+# Sin secretos en el repo, sin firma release, sin Firebase prod, sin AAB.
+# Flutter 3.50.0 fijado exacto (medido en la PoC, 2026-11-16).
+#
+# ESTE ARCHIVO VIVE FUERA DEL REPO: lo crea/actualiza Jonathan a mano
+# o con su sesión en el navegador (la App de GitHub no puede escribir
+# .github/workflows/ — 403 verificado). NUNCA va en el manifiesto del
+# push a `feat/f2`.
+#
+# Cambios vs F1 (139 líneas, `tuki-speak-flutter-build-apk-F1.yml`):
+# (a) build con `--flavor dev` + `--dart-define=FLAVOR=dev` (además del
+#     `--dart-define=ENV=dev` de F1): el flavor Gradle elige el proyecto
+#     Firebase (`com.tuki.tukispeak.dev` / `tuki-speak-dev`) y el
+#     dart-define deja `Env.flavor == 'dev'` explícito (su valor por
+#     defecto ya es `dev`; se pasa igual para que el emparejamiento
+#     flavor ↔ dart-define quede visible en CI). `ENV` sigue eligiendo
+#     el entorno lógico; el flavor elige el proyecto Firebase.
+# (b) paso nuevo "Restaurar keystore debug compartido": decodifica el
+#     secreto `DEBUG_KEYSTORE_BASE64` (ya existe en GitHub, verificado
+#     2026-12-01) a `~/.android/debug.keystore` — la ubicación por
+#     defecto que usa `signingConfigs.debug` cuando `local.properties`
+#     no define `debug.keystore.path` — Y escribe esa ruta en
+#     `android/local.properties` (lo que lee `build.gradle.kts`,
+#     I-F2-02). Doble vía a propósito: `flutter build` reescribe
+#     `local.properties` y, si perdiera la línea, el fallback
+#     `~/.android/debug.keystore` sigue firmando con el keystore
+#     compartido (SHA-1 registrada en el proyecto dev). Se verifica con
+#     `keytool -list` (alias `androiddebugkey`, claves `android`).
+# (c) paso nuevo "Verificar project_id del flavor": ejecuta
+#     `tools/check_project_id.py --flavor dev` (F2-T50); si el
+#     `project_id` no es `tuki-speak-dev`, el build falla ANTES de
+#     empaquetar. Nunca se sincroniza contra el proyecto equivocado.
+# (d) pasos nuevos de integración tras el flujo de lección, mismo
+#     runner `flutter-tester`: `migration_flow_test.dart` (sqflite REAL
+#     por FFI, F2-T23…T25) y `sync_flow_test.dart` (F2-T46/T47, fakes).
+# (e) artefacto `app-dev-debug-apk`
+#     (`build/app/outputs/flutter-apk/app-dev-debug.apk`, flavor dev),
+#     retention 7 días.
+# Se mantienen los pasos de F1: restaurar 13 binarios con SHA-256,
+# `flutter pub get`, format, analyze, test --coverage, cobertura
+# domain ≥80 %, smoke test, lesson_flow_test, verificación del APK
+# (`test -s` + `unzip -t`).
+#
+# Los 13 archivos binarios del proyecto NO están en el repo (la subida
+# de archivos no acepta binarios): se restauran aquí desde sus fuentes
+# oficiales (ver paso "Restaurar binarios"):
+#   - gradle-wrapper.jar: Gradle 9.5.0 oficial (48.462 bytes verificados).
+#   - 5 ic_launcher.png: byte-idénticos a la plantilla del SDK 3.50.0.
+#   - 7 imágenes Tuki: repo público tuki-speak (main), SHA-256 verificados
+#     byte-idénticos a la PWA (verificación en el mismo paso).
+# Nota: los 5 `ic_launcher.png` del flavor dev (franja «DEV», distintos
+# del icono principal) SÍ están en el repo
+# (`android/app/src/dev/res/mipmap-*/ic_launcher.png`); solo los del
+# source-set `main` se restauran aquí.
+name: Build APK debug flavor dev (F2)
+
+on:
+  workflow_dispatch:   # ejecución manual desde la pestaña Actions
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter 3.50.0
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+
+      - name: Mostrar versiones
+        run: |
+          flutter --version
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      - name: Restaurar keystore debug compartido
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          # F2-D-03: un único debug keystore determinista (SHA-1 registrada
+          # en el proyecto dev; la copia local vive fuera del repo).
+          # Sin él, cada runner generaría su propio keystore y Google
+          # Sign-In fallaría en los APK de CI.
+          test -n "$DEBUG_KEYSTORE_BASE64"
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+          test -s ~/.android/debug.keystore
+          # Verificación: el keystore se abre con las credenciales por
+          # defecto y trae el alias esperado (SHA-1 E9:B9:44:F0…36:0D
+          # registrada en dev, I-F2-02).
+          keytool -list -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey
+          # Además, la ruta que lee `signingConfigs.debug` en
+          # `android/app/build.gradle.kts` (`debug.keystore.path` en
+          # `android/local.properties`, I-F2-02).
+          printf '%s\n' "debug.keystore.path=$HOME/.android/debug.keystore" >> android/local.properties
+          grep -q 'debug.keystore.path' android/local.properties
+
+      - name: Restaurar binarios
+        run: |
+          # gradle-wrapper.jar: se baja el wrapper oficial de Gradle 9.5.0
+          # (probado en la PoC: ./gradlew --version arranca Gradle 9.5.0).
+          curl -fsSL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v9.5.0/gradle/wrapper/gradle-wrapper.jar
+          test "$(stat -c%s android/gradle/wrapper/gradle-wrapper.jar)" = "48462"
+          # ic_launcher.png (5 densidades): byte-idénticos a la plantilla
+          # del SDK de Flutter 3.50.0 instalado por flutter-action.
+          # Las carpetas mipmap-* NO vienen en el checkout: git no guarda
+          # carpetas vacías y el único archivo de cada una era el png.
+          FLUTTER_DIR=$(dirname $(dirname $(which flutter)))
+          TMPL="$FLUTTER_DIR/packages/flutter_tools/templates/app/android.tmpl/app/src/main/res"
+          for d in hdpi mdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "android/app/src/main/res/mipmap-$d"
+            cp "$TMPL/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+          done
+          # Imágenes Tuki (7): del repo público tuki-speak (main), con
+          # verificación SHA-256 byte-idéntica a la PWA (F0, 2026-11-16).
+          mkdir -p assets/tuki
+          for f in tuki-bubble.gif tuki-neutral.webp tuki-explains.webp tuki-celebrates.webp tuki-motivates.webp tuki-waves.webp tuki-friendly.webp; do
+            curl -fsSL -o "assets/tuki/$f" "https://raw.githubusercontent.com/jrlopez6542-star/tuki-speak/main/public/tuki/$f"
+          done
+          sha256sum -c - <<'EOF'
+          1d5297707773ed4e52496638cf51d8d3f56a5cf075342084acab30c532315fed  assets/tuki/tuki-bubble.gif
+          95a19b5aec75f23e30c4732829b3bc890d20bc0181d69677376794887b565e3b  assets/tuki/tuki-neutral.webp
+          79de483c7b46e642e1a926b0ddb63406ced7afd0cf0a61891fc3cbee3c148109  assets/tuki/tuki-explains.webp
+          4570df466a76cdab29afc6b6bfe3b6f49f7b8470c70fca5e947fabf242157a03  assets/tuki/tuki-celebrates.webp
+          d2a99fb01151434d326f6a743a43493e97cdf4cd314e4578cf17daee8d978009  assets/tuki/tuki-motivates.webp
+          1979b8b6133f8ba65113970e1fcef638aecbf6fbf13e2d095e31d657f2ff6145  assets/tuki/tuki-waves.webp
+          f7b0a37f47e864732d65a350fd52ba0996ef71d05af0023170b66888629618c6  assets/tuki/tuki-friendly.webp
+          EOF
+          ls -lh android/gradle/wrapper/gradle-wrapper.jar android/app/src/main/res/mipmap-*/ic_launcher.png assets/tuki/
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Formato Dart
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analizar
+        run: flutter analyze
+
+      - name: Tests + cobertura
+        run: flutter test --coverage
+
+      - name: Verificar cobertura domain ≥80 %
+        run: |
+          python3 - <<'EOF'
+          import sys
+          lf = lh = 0
+          cur = None
+          for line in open('coverage/lcov.info'):
+              line = line.strip()
+              if line.startswith('SF:'):
+                  cur = line[3:]
+              elif line.startswith('LF:') and cur and '/domain/' in cur:
+                  lf += int(line[3:])
+              elif line.startswith('LH:') and cur and '/domain/' in cur:
+                  lh += int(line[3:])
+          pct = (100.0 * lh / lf) if lf else 0
+          print(f'domain/: {lh}/{lf} = {pct:.1f}%')
+          sys.exit(0 if pct >= 80 else 1)
+          EOF
+
+      - name: Smoke test de integración
+        run: flutter test -d flutter-tester integration_test/app_smoke_test.dart
+
+      - name: Test de integración del flujo de lección
+        run: flutter test -d flutter-tester integration_test/lesson_flow_test.dart
+
+      - name: Test de integración del flujo de migración
+        run: flutter test -d flutter-tester integration_test/migration_flow_test.dart
+
+      - name: Test de integración del flujo de sync
+        run: flutter test -d flutter-tester integration_test/sync_flow_test.dart
+
+      - name: Verificar project_id del flavor
+        run: python3 tools/check_project_id.py --flavor dev
+
+      - name: Compilar APK debug (flavor dev)
+        run: flutter build apk --debug --flavor dev --dart-define=ENV=dev --dart-define=FLAVOR=dev
+
+      - name: Verificar el APK
+        run: |
+          APK=build/app/outputs/flutter-apk/app-dev-debug.apk
+          test -s "$APK"
+          file "$APK"
+          unzip -t "$APK" | tail -5
+          ls -lh "$APK"
+
+      - name: Publicar APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-dev-debug-apk
+          path: build/app/outputs/flutter-apk/app-dev-debug.apk
+          retention-days: 7
+          if-no-files-found: error
