@@ -2,9 +2,9 @@
 
 Reconstrucción nativa Android de **Tuki Speak** con Flutter/Dart (widgets nativos, cero WebView). La PWA actual sigue independiente y funcionando igual.
 
-**Estado: Fase 1 (F1).** Lección `novice-greetings` jugable con voz online + caché de audio, persistencia local y victoria con XP/monedas. Base F0 fusionada en `main` (`362b7fb9`). Esta rama (`feat/f1`) es la PR de F1, **sin fusionar**. Sin Firebase, sin Auth, sin nube (F2).
+**Estado: Fase 2 (F2, en curso).** Auth + sync contra Firebase dev, repaso SRS, gamificación visible y persistencia `sqflite` con migración sin pérdida. Base F1 fusionada en `main` (`63dd9353`). Esta rama (`feat/f2`) es la PR de F2, **sin fusionar**. Sin Azure, sin Tutor IA, sin AAB (F3–F6).
 
-- Versión: `0.2.0+1` · `applicationId`: `com.tuki.tukispeak` · `minSdk`: 28 · `compileSdk`/`targetSdk`: 36
+- Versión: `0.3.0+1` · `applicationId`: `com.tuki.tukispeak` · `minSdk`: 28 · `compileSdk`/`targetSdk`: 36
 - Flutter 3.50.0 / Dart 3.14.0 (fijados exactos; se re-verifican al iniciar cada fase)
 - Gestión de estado: Bloc + Cubit (decisión D-01)
 
@@ -19,7 +19,7 @@ Reconstrucción nativa Android de **Tuki Speak** con Flutter/Dart (widgets nativ
 flutter pub get
 flutter run --dart-define=ENV=dev        # en dispositivo/emulador
 flutter analyze                          # 0 issues (puerta de CI)
-flutter test                             # 387 tests en verde
+flutter test                             # 388 tests en verde
 flutter test --coverage                  # cobertura domain/ ≥80 % (medida: 87,5 %)
 flutter test -d flutter-tester integration_test/app_smoke_test.dart
 ```

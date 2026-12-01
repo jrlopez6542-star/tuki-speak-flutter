@@ -54,17 +54,29 @@ void main() {
       );
     });
 
-    test('versión 0.2.0+1', () {
-      expect(pubspec, contains('version: 0.2.0+1'));
+    test('versión 0.3.0+1', () {
+      expect(pubspec, contains('version: 0.3.0+1'));
     });
   });
 
-  group('F1-T29: sin Firebase ni secretos literales', () {
-    test('sin dependencias Firebase en pubspec.yaml ni pubspec.lock', () {
+  group('F2-T51: Firebase presente, sin Azure/Vercel ni secretos', () {
+    test('dependencias FlutterFire en pubspec.yaml con pins exactos', () {
       final pubspec = readProjectFile('pubspec.yaml');
-      final lock = readProjectFile('pubspec.lock');
-      expect(pubspec, isNot(contains('firebase_')));
-      expect(lock, isNot(contains('firebase_')));
+      expect(pubspec, contains('firebase_core: 5.2.0'));
+      expect(pubspec, contains('firebase_auth: 7.1.0'));
+      expect(pubspec, contains('cloud_firestore: 7.2.0'));
+      expect(pubspec, contains('google_sign_in: 7.2.0'));
+      expect(pubspec, contains('sqflite: 2.4.6'));
+      expect(pubspec, contains('connectivity_plus: 7.3.2'));
+    });
+
+    test('sin paquetes Azure/Vercel ni secretos en pubspec.yaml', () {
+      final pubspec = readProjectFile('pubspec.yaml');
+      expect(pubspec, isNot(contains('azure')));
+      expect(pubspec, isNot(contains('vercel')));
+      expect(pubspec, isNot(contains('firebase_app_check')));
+      expect(pubspec, isNot(contains('firebase_crashlytics')));
+      expect(pubspec, isNot(contains('firebase_analytics')));
     });
 
     test('sin patrones de secreto en los archivos versionables leídos', () {
@@ -101,6 +113,83 @@ void main() {
           );
         }
       }
+    });
+  });
+
+  group('F2-T49: flavors dev/prod + google-services.json (F2-2)', () {
+    test('flavors dev/prod con applicationIdSuffix .dev', () {
+      final gradle = readProjectFile('android/app/build.gradle.kts');
+      expect(gradle, contains('flavorDimensions'));
+      expect(gradle, contains('create("dev")'));
+      expect(gradle, contains('applicationIdSuffix = ".dev"'));
+      expect(gradle, contains('create("prod")'));
+      expect(
+        gradle,
+        contains('id("com.google.gms.google-services")'),
+        reason: 'sin el plugin, el JSON del flavor no se aplica',
+      );
+    });
+
+    test('nombre visible distinto por flavor', () {
+      final manifest = readProjectFile(
+        'android/app/src/main/AndroidManifest.xml',
+      );
+      expect(
+        manifest,
+        contains('android:label="@string/app_name"'),
+        reason: 'el nombre debe venir del recurso por flavor',
+      );
+      expect(
+        readProjectFile('android/app/src/main/res/values/strings.xml'),
+        contains('<string name="app_name">tukispeak</string>'),
+      );
+      expect(
+        readProjectFile('android/app/src/dev/res/values/strings.xml'),
+        contains('<string name="app_name">Tuki Dev</string>'),
+      );
+    });
+
+    test('icono dev distinto del icono principal', () {
+      for (final d in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+        final mainIcon = File(
+          'android/app/src/main/res/mipmap-$d/ic_launcher.png',
+        );
+        final devIcon = File(
+          'android/app/src/dev/res/mipmap-$d/ic_launcher.png',
+        );
+        expect(devIcon.existsSync(), isTrue, reason: 'falta icono dev $d');
+        expect(
+          devIcon.readAsBytesSync(),
+          isNot(mainIcon.readAsBytesSync()),
+          reason: 'el icono dev $d es byte-idéntico al principal',
+        );
+      }
+    });
+
+    test('google-services.json dev con project_id tuki-speak-dev', () {
+      final json = readProjectFile('android/app/src/dev/google-services.json');
+      expect(json, contains('"project_id":"tuki-speak-dev"'));
+      expect(json, contains('"package_name":"com.tuki.tukispeak.dev"'));
+      expect(
+        readProjectFile('lib/core/config/firebase_options.dart'),
+        contains("projectId: 'tuki-speak-dev'"),
+      );
+    });
+
+    test('google-services.json prod NO existe en F2', () {
+      expect(
+        File('android/app/src/prod/google-services.json').existsSync(),
+        isFalse,
+        reason:
+            'el JSON prod no existe hasta F6; un build --flavor prod '
+            'debe fallar explícito (PLAN-001 §B.7)',
+      );
+    });
+
+    test('keystore compartido cableado en Gradle (F2-D-03)', () {
+      final gradle = readProjectFile('android/app/build.gradle.kts');
+      expect(gradle, contains('debug.keystore.path'));
+      expect(gradle, contains('androiddebugkey'));
     });
   });
 }

@@ -1,5 +1,8 @@
 plugins {
     id("com.android.application")
+    // F2-2: plugin de Google Services (Firebase). Lee el
+    // google-services.json del source-set del flavor activo.
+    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -27,6 +30,53 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // F2-2: flavors dev/prod (PLAN-001 §B.7). El flavor dev añade el
+    // sufijo '.dev' (com.tuki.tukispeak.dev, nombre «Tuki Dev», icono
+    // distinto) y usa android/app/src/dev/google-services.json
+    // (proyecto tuki-speak-dev). El flavor prod conserva el
+    // applicationId; su google-services.json no existe hasta F6, así
+    // que un build --flavor prod falla explícito en el plugin de
+    // Google Services (F2-T49). Dev y prod se instalan a la vez sin
+    // pisarse (applicationId distinto).
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
+        create("prod") {
+            dimension = "env"
+        }
+    }
+
+    // F2-2 (F2-D-03): el debug keystore COMPARTIDO y determinista
+    // (SHA-1 registrada en el proyecto dev). Si local.properties define
+    // debug.keystore.path, se usa ese keystore; si no, se usa el debug
+    // keystore por defecto (~/.android/debug.keystore). En CI el
+    // workflow restaura el keystore desde el secreto
+    // DEBUG_KEYSTORE_BASE64 y escribe la ruta en local.properties.
+    // Credenciales por defecto del debug keystore: android/android,
+    // alias androiddebugkey.
+    signingConfigs {
+        getByName("debug") {
+            val keystoreProps = java.util.Properties()
+            val localPropsFile = rootProject.file("local.properties")
+            if (localPropsFile.exists()) {
+                localPropsFile.inputStream().use { keystoreProps.load(it) }
+            }
+            val sharedPath = keystoreProps.getProperty("debug.keystore.path")
+            if (sharedPath != null) {
+                storeFile = file(sharedPath)
+                storePassword =
+                    keystoreProps.getProperty("debug.keystore.password", "android")
+                keyAlias = keystoreProps.getProperty("debug.key.alias", "androiddebugkey")
+                keyPassword =
+                    keystoreProps.getProperty("debug.key.password", "android")
+            }
+        }
     }
 
     buildTypes {

@@ -11,11 +11,18 @@
 //
 // Reglas del modelo:
 // - `v` es 2 (migración v1→v2 en `src/state.js:24-33`).
-// - `settings` NUNCA contiene claves: `geminiKey`, `openaiKey`, `azureKey`
-//   ni `azureRegion`. Se eliminan al parsear (`fromJson`) y al serializar
+// - `settings` NUNCA contiene claves API: `geminiKey`, `openaiKey` ni
+//   `azureKey`. Se eliminan al parsear (`fromJson`) y al serializar
 //   (`toJson`). La PWA sí las guarda en `S.settings` (cifradas aparte con
 //   PBKDF2/AES-GCM, `src/account.js:75-92`); Flutter no replica ese esquema
 //   (PLAN-001 §E.5: fuera de F0) y por tanto no las persiste en absoluto.
+// - `azureRegion` NO es clave secreta (H01-09, resuelto 2026-11-24 por
+//   Jonathan): `SECRET_KEYS` (`main.js:2283`) son solo las tres de arriba;
+//   `azureRegion` solo está en `LOCK_FIELDS` (`account.js:75`) y la PWA
+//   la excluye SOLO del documento `data/settings` en la nube (vía
+//   `cloudSettings`, `account.js:169`). En local (`fromJson`/`toJson`,
+//   migración) `azureRegion` SE PRESERVA; la exclusión de la nube vive
+//   en `settingsForCloud` (`lib/core/sync/sync_firestore.dart`).
 // - Campos desconocidos del JSON se preservan opacos en `unknownFields` y
 //   se re-emiten en `toJson` (riesgo R-F0-18: no borrar `tc/pd/summaries/…`
 //   ni ningún campo futuro al reescribir el blob).
@@ -33,14 +40,16 @@ import 'package:json_annotation/json_annotation.dart';
 part 'user_progress.g.dart';
 
 /// Claves de `settings` que nunca se guardan (ver cabecera).
+/// Solo `SECRET_KEYS` (`src/main.js:2283`); `azureRegion` NO está aquí
+/// (H01-09): se preserva en local y solo se excluye de `data/settings`
+/// en la nube (ver `settingsForCloud` en `lib/core/sync/`).
 const List<String> secretSettingKeys = <String>[
   'geminiKey',
   'openaiKey',
   'azureKey',
-  'azureRegion',
 ];
 
-/// `DEFAULT_SETTINGS` (`src/state.js:15-18`) SIN las cuatro claves secretas.
+/// `DEFAULT_SETTINGS` (`src/state.js:15-18`) SIN las tres claves secretas.
 const Map<String, dynamic> defaultProgressSettings = <String, dynamic>{
   'rate': 0.9,
   'goal': 20,
