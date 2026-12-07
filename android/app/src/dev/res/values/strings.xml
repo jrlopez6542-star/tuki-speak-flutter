@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F2-2: nombre visible distinto del flavor dev («Tuki Dev»),
+     para distinguirlo de la app F1/prod instalada a la vez. -->
+<resources>
+    <string name="app_name">Tuki Dev</string>
+</resources>

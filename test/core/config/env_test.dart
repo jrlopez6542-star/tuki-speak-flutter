@@ -20,4 +20,16 @@ void main() {
       expect(Env.useSharedApi, isTrue);
     });
   });
+
+  group('Env flavor (F2-2, defaults sin --dart-define)', () {
+    test('FLAVOR por defecto es dev', () {
+      expect(Env.flavor, 'dev');
+      expect(Env.isDevFlavor, isTrue);
+      expect(Env.isProdFlavor, isFalse);
+    });
+
+    test('projectId esperado del flavor dev es tuki-speak-dev', () {
+      expect(Env.expectedProjectId, 'tuki-speak-dev');
+    });
+  });
 }

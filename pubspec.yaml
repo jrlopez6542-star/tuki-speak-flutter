@@ -1,7 +1,7 @@
 name: tukispeak
 description: "Tuki Speak — reconstrucción nativa Flutter. F0: base compilable, probada y navegable."
 publish_to: 'none'
-version: 0.2.0+1
+version: 0.3.0+1
 
 environment:
   sdk: ^3.14.0
@@ -27,6 +27,15 @@ dependencies:
   # está deprecado en Flutter 3.50.0; el paquete oficial lo reemplaza.
   # Pin exacto (sin caret), versión verificada en pub.dev 2026-11-16.
   material_ui: 1.11.1
+  # F2 (I-F2-01): Firebase dev + persistencia estructurada + conectividad.
+  # Pins exactos (sin caret), re-verificados en pub.dev 2026-11-25
+  # (F2-DEPENDENCIES-001 §1-§2; C-05: connectivity_plus confirmado).
+  firebase_core: 5.2.0
+  firebase_auth: 7.1.0
+  cloud_firestore: 7.2.0
+  google_sign_in: 7.2.0
+  sqflite: 2.4.6
+  connectivity_plus: 7.3.2
 
 dev_dependencies:
   flutter_test:
@@ -38,6 +47,18 @@ dev_dependencies:
   flutter_lints: 6.0.0
   json_serializable: 6.15.2
   mocktail: 1.0.5
+  # F2 (I-F2-08): camino sqflite REAL en `flutter test` (flutter-tester).
+  # Sin platform channel en flutter-tester, `sqflite` no puede abrir la
+  # base; `sqflite_common_ffi` (implementación FFI de `sqflite`, solo
+  # para tests) permite usar el MISMO `LocalStoreSqflite` con
+  # `databaseFactory = databaseFactoryFfiNoIsolate` tras `sqfliteFfiInit()`.
+  # Pin exacto (sin caret), latest verificado en pub.dev 2026-12-01
+  # (resolución `flutter pub add --dev sqflite_common_ffi --dry-run`:
+  # 2.4.7 + `sqlite3` 3.9.2, compatible con `sqflite` 2.4.6). Solo
+  # dev_dependency: el APK no la lleva (en Android sigue el plugin
+  # nativo `sqflite`). Desde 2.4.0 usa `sqlite3` 3.x empaquetado con
+  # build hooks: en Linux no hace falta instalar `libsqlite3-dev`.
+  sqflite_common_ffi: 2.4.7
 
 flutter:
   uses-material-design: true

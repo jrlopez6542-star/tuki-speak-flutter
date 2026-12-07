@@ -5,6 +5,20 @@
 // `dev_dependencies` (`sdk: flutter`) para que resuelva. Se ejecuta
 // con `flutter test -d flutter-tester integration_test` (binding en
 // vivo, async real: aquí SÍ carga el JSON real desde assets).
+//
+// NOTA (I-F2-08): antes este test arrancaba con el `main()` real de
+// la app. Desde I-F2-02 `main()` hace `Firebase.initializeApp` +
+// `LocalStoreSqflite.open()` antes de `runApp`, y en flutter-tester
+// no hay canales nativos de Firebase ni de `sqflite` (ni de Auth, ni
+// de conectividad): `main()` falla con `PlatformException`
+// (channel-error) antes de montar la UI. El arranque real se cubre
+// en otro sitio: la migración + sqflite REAL en
+// `migration_flow_test.dart`, y el init de Firebase en el build del
+// dispositivo/CI. Aquí se monta la [App] con `pumpApp` (los mismos
+// providers que `main.dart`, con fakes de Auth/Sync/voz, como en
+// `lesson_flow_test.dart`): el contrato del smoke — abrir, 3
+// destinos, Perfil, sin crash, con el JSON real — no cambia y
+// ninguna aserción se tocó.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,13 +28,19 @@ import 'package:tukispeak/core/config/env.dart';
 import 'package:tukispeak/features/content/presentation/content_bloc.dart';
 import 'package:tukispeak/features/learn/presentation/unit_card.dart';
 import 'package:tukispeak/l10n/es_419.dart';
-import 'package:tukispeak/main.dart' as app;
+
+import '../test/test_helpers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('smoke: abrir → 3 destinos → Perfil, sin crash', (tester) async {
-    app.main();
+    // Superficie alta (patrón de `lesson_flow_test.dart` /
+    // `navigation_test.dart`): desde I-F2-06 Inicio lleva la tarjeta
+    // de gamificación y el botón «Empezar a aprender» queda bajo el
+    // pliegue en la superficie por defecto (800x600), sin construirse.
+    setTallSurface(tester);
+    await pumpApp(tester);
     await tester.pumpAndSettle();
 
     // Inicio.

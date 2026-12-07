@@ -43,7 +43,7 @@ void main() {
       expect(merged['lives'], 2);
     });
 
-    test('coins NO se fusiona: queda el local (divergencia documentada)', () {
+    test('capa base: coins NO se fusiona, queda el local (PWA)', () {
       final merged = mergeStateMaps(
         <String, dynamic>{'coins': 50},
         <String, dynamic>{'coins': 999},
@@ -51,7 +51,7 @@ void main() {
       expect(merged['coins'], 50);
     });
 
-    test('unitsDone, stories y radio tampoco se fusionan: queda el local', () {
+    test('capa base: unitsDone, stories y radio tampoco se fusionan: queda el local', () {
       final merged = mergeStateMaps(
         <String, dynamic>{
           'unitsDone': <String, dynamic>{'u0': 111},
@@ -570,31 +570,37 @@ void main() {
   });
 
   group('envoltorio tipado mergeStates(UserProgress, UserProgress)', () {
-    test('xp es el máx y el resultado no contiene claves secretas', () {
-      final a = UserProgress.fromJson(<String, dynamic>{
-        'xp': 100,
-        'coins': 50,
-        'settings': <String, dynamic>{
-          'theme': 'dark',
-          'geminiKey': 'SECRETO-A',
-        },
-      });
-      final b = UserProgress.fromJson(<String, dynamic>{
-        'xp': 250,
-        'coins': 999,
-        'mt': 999999,
-        'settings': <String, dynamic>{
-          'theme': 'light',
-          'geminiKey': 'SECRETO-B',
-        },
-      });
-      final merged = mergeStates(a, b);
-      expect(merged.xp, 250);
-      expect(merged.coins, 50);
-      expect(merged.settings['theme'], 'light');
-      expect(merged.settings.containsKey('geminiKey'), isFalse);
-      expect(merged.toJson()['settings'].containsKey('geminiKey'), isFalse);
-    });
+    test(
+      'capa base: xp es el máx y el resultado no contiene claves secretas',
+      () {
+        final a = UserProgress.fromJson(<String, dynamic>{
+          'xp': 100,
+          'coins': 50,
+          'settings': <String, dynamic>{
+            'theme': 'dark',
+            'geminiKey': 'SECRETO-A',
+          },
+        });
+        final b = UserProgress.fromJson(<String, dynamic>{
+          'xp': 250,
+          'coins': 999,
+          'mt': 999999,
+          'settings': <String, dynamic>{
+            'theme': 'light',
+            'geminiKey': 'SECRETO-B',
+          },
+        });
+        final merged = mergeStates(a, b);
+        expect(merged.xp, 250);
+        // Capa base PWA: coins queda el local (50). La regla por campo
+        // F2-D-08 (F2-T12, `field_merge_test.dart`) lo corrige después a
+        // máx. (999) cuando el sync la aplica.
+        expect(merged.coins, 50);
+        expect(merged.settings['theme'], 'light');
+        expect(merged.settings.containsKey('geminiKey'), isFalse);
+        expect(merged.toJson()['settings'].containsKey('geminiKey'), isFalse);
+      },
+    );
 
     test('campos desconocidos de a se preservan; los de b, no', () {
       final a = UserProgress.fromJson(<String, dynamic>{

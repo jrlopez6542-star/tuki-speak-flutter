@@ -26,13 +26,15 @@
 //   rechazadas, como en la PWA).
 // - `sessions`: `+1` (`main.js:749`).
 // - `days[hoy]`: `sec += segundos` (`main.js:749`); `xp` del día y
-//   racha vía `addXP` (`main.js:571-577`); `n`/`sum` por voz vía
-//   `recordSpeech` (`src/state.js:62-67`).
+//   racha vía `addXP` envuelto (`main.js:1744-1760`, `applyAddXp` en
+//   `streak.dart`); `n`/`sum` por voz vía `recordSpeech`
+//   (`src/state.js:62-67`).
 // - `xp` / `coins`: `scoring.dart` (F0): lección `10 + 5 perfecta +
 //   5 si pron >= 85`; monedas `15 + 10 perfecta` (`main.js:743, 756`).
-// - `streak` / `lastDay` / `bestStreak`: vía `addXP`: si `lastDay` no
-//   es hoy, racha `+1` si ayer hubo actividad, si no a `1`
-//   (`main.js:571-577`).
+// - `streak` / `lastDay` / `bestStreak` / `freezes`: vía `applyAddXp`:
+//   si `lastDay` no es hoy, racha `+1` si ayer hubo actividad; con
+//   hueco mayor, se consumen `d-1` protectores si alcanzan (si no,
+//   racha a `1`); +1 protector cada 7 días seguidos (máx. 2).
 // - `spoken`: `+1` por cada ejercicio de voz intentado (uno por
 //   `recordSpeech`, `src/state.js:62-67`).
 // - `snd` / `wd`: `recordSpeech`: por sonido `{t, s: pct}` (cap 40,
@@ -76,6 +78,8 @@ import 'dart:math' as math;
 
 import 'package:tukispeak/core/audio/score_speech.dart';
 import 'package:tukispeak/features/lesson/domain/scoring.dart';
+import 'package:tukispeak/features/progress/domain/date_utils.dart';
+import 'package:tukispeak/features/progress/domain/streak.dart';
 import 'package:tukispeak/features/progress/domain/user_progress.dart';
 
 /// Claves prohibidas como claves de objeto (`BAD_KEYS`,
@@ -85,36 +89,6 @@ const Set<String> _badDeckKeys = <String>{
   'prototype',
   'constructor',
 };
-
-/// `dayKey` (`src/utils.js`, `dayKey(d)`): `YYYY-MM-DD` en hora local.
-String dayKeyFor(DateTime date) {
-  final month = date.month.toString().padLeft(2, '0');
-  final day = date.day.toString().padLeft(2, '0');
-  return '${date.year}-$month-$day';
-}
-
-/// `dayKey` del instante [nowMs] (ms desde epoch).
-String dayKeyFromMs(int nowMs) {
-  return dayKeyFor(DateTime.fromMillisecondsSinceEpoch(nowMs));
-}
-
-/// `dayDiff(a, b)` (`src/utils.js`): días entre dos claves `YYYY-MM-DD`,
-/// con el truco del mediodía local de la PWA
-/// (`new Date(x + 'T12:00')`, redondeado).
-int dayDiffDays(String a, String b) {
-  DateTime noon(String key) {
-    final parts = key.split('-');
-    return DateTime(
-      int.parse(parts[0]),
-      int.parse(parts[1]),
-      int.parse(parts[2]),
-      12,
-    );
-  }
-
-  final diffMinutes = noon(b).difference(noon(a)).inMinutes;
-  return (diffMinutes / 1440).round();
-}
 
 /// Media de pronunciación (`pron`, `src/main.js:738`): promedio de los
 /// ejercicios de voz intentados (redondeado); `null` si ninguno (todos
@@ -434,21 +408,9 @@ LessonFinishOutcome finishLesson(
   dayRec['sec'] = _asInt(dayRec['sec']) + completion.seconds;
   days[today] = dayRec;
 
-  // `addXP` (`src/main.js:571-577`): racha + XP (lección + trofeo).
-  var streak = progress.streak;
-  var bestStreak = progress.bestStreak;
-  var lastDay = progress.lastDay;
-  var streakUp = false;
-  if (lastDay != today) {
-    final gap = lastDay == null ? 99 : dayDiffDays(lastDay, today);
-    streak = gap == 1 ? streak + 1 : 1;
-    lastDay = today;
-    streakUp = true;
-  }
-  bestStreak = math.max(bestStreak, streak);
-  final xp = progress.xp + earnedXp;
-  dayRec['xp'] = _asInt(dayRec['xp']) + earnedXp;
-  days[today] = dayRec;
+  // La XP y la racha las aplica `applyAddXp` al final (ver abajo):
+  // aquí solo se actualizan los registros del día (`sec`, `n`/`sum`
+  // de voz) y el resto de colecciones.
 
   // Monedas (`addCoins`, `src/ui.js:247`: nunca bajo 0).
   final coins = math.max(0, progress.coins + earnedCoins);
@@ -506,14 +468,19 @@ LessonFinishOutcome finishLesson(
     unitsDone[unitId] = now;
   }
 
-  final next = progress.copyWith(
-    xp: xp,
+  // `addXP` envuelto (`src/main.js:1744-1760`, vía `applyAddXp`):
+  // racha + protectores (consumo `d-1`, +1 cada 7 días) + XP
+  // (lección + trofeo) + `days[hoy].xp`. Se aplica sobre el progreso
+  // con los registros del día ya actualizados (`sec`, `n`/`sum` de
+  // voz), para no contar la XP dos veces: la PWA hace dos llamadas
+  // (`addXP(xp)` y `addXP(25)` si hay trofeo); una sola con la suma es
+  // equivalente (la segunda es el mismo día, sin cambio de racha).
+  // (I-F2-06, Q1: unifica `finishLesson` con el `addXP` de `streak.dart`;
+  // antes usaba una copia local del `addXP` base sin protectores.)
+  final withDay = progress.copyWith(
     coins: coins,
-    streak: streak,
-    bestStreak: bestStreak,
     sessions: progress.sessions + 1,
     spoken: spoken,
-    lastDay: lastDay,
     done: done,
     unitsDone: unitsDone,
     deck: deck,
@@ -522,6 +489,8 @@ LessonFinishOutcome finishLesson(
     wd: wd,
     days: days,
   );
+  final addXp = applyAddXp(withDay, earnedXp, nowMs: now);
+  final next = addXp.progress;
 
   return LessonFinishOutcome(
     progress: next,
@@ -530,7 +499,7 @@ LessonFinishOutcome finishLesson(
     pronScore: pron,
     perfect: perfect,
     isGoldPron: isGoldPron,
-    streakUp: streakUp,
+    streakUp: addXp.streakUp,
     unitCompleted: unitCompleted,
     firstTime: firstTime,
   );
