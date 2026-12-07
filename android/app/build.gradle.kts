@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // F2-2: plugin de Google Services (Firebase). Lee el
@@ -62,7 +64,7 @@ android {
     // alias androiddebugkey.
     signingConfigs {
         getByName("debug") {
-            val keystoreProps = java.util.Properties()
+            val keystoreProps = Properties()
             val localPropsFile = rootProject.file("local.properties")
             if (localPropsFile.exists()) {
                 localPropsFile.inputStream().use { keystoreProps.load(it) }
